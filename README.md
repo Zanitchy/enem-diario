@@ -6,7 +6,7 @@ App de estudos diários para o ENEM, feito para rodar como **artefato ao vivo do
 
 **[zanitchy.github.io/enem-diario](https://zanitchy.github.io/enem-diario/)**
 
-No site você navega pelo visual completo do app (agenda, simulados, folha de redação, temas claro/escuro). Para ver o app populado com um histórico real de estudos, baixe o `enem-diario-dados.json` deste repositório e importe no app pelo botão **📤 → 📂 Importar dados**. As funções de geração por IA só rodam dentro do Cowork.
+No site você navega pelo app completo (agenda, simulados, folha de redação, temas claro/escuro), **já carregado com um histórico real de estudos** — aulas, simulados e redações corrigidas são importados automaticamente do `enem-diario-dados.json` deste repositório na primeira visita. As funções de geração por IA só rodam dentro do Cowork.
 
 ## Funcionalidades
 
