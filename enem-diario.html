@@ -1531,8 +1531,11 @@ $("#shareBtn").addEventListener("click",()=>route("share"));
    No artefato do Cowork (ou abrindo o arquivo local) o fetch falha/é bloqueado e nada muda. */
 async function seedFromRepo(){
  try{
-  const has=allDataKeys().some(k=>k.indexOf("hist:")===0||k==="simHist"||k==="redHist"||k==="redLog");
-  if(has)return;
+  /* Só preserva os dados locais se houver progresso REAL (>20 KB).
+     Sobras de cliques de visitantes (aulas vazias, "estudado hoje") são sobrescritas. */
+  let localSz=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+   if(k&&k.indexOf(STK)===0)localSz+=(localStorage.getItem(k)||"").length;}}catch(e){}
+  if(localSz>20000)return;
   const resp=await fetch("enem-diario-dados.json",{cache:"no-store"});
   if(!resp||!resp.ok)return;
   const data=await resp.json();
