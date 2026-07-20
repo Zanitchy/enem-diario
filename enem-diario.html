@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light"><head><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Enem Diario",
+  "schemaVersion": 1,
+  "description": "ENEM Diário — app de estudos ao vivo. Agenda semanal (seg–sex = áreas, sáb = simulado/redação, dom = revisão). Cada aula é gerada por IA com: ilustração de capa, subtópicos aprofundados — cada um com ILUSTRAÇÃO detalhada + DIAGRAMA didático —, explicação visual, etapa \"Aula da professora\" em painéis (destaque no quadro + fala em 1ª pessoa) e 3 questões. Tem simulado semanal de 20 questões, simulador de redação com correção pelas 5 competências, ofensiva (streak), tema claro/escuro e exportar/importar TODOS os dados (aulas, simulados e redações). Usa window.cowork.askClaude e salva tudo em localStorage. Sem conectores MCP.",
+  "mcpTools": [
+    "mcp__873fd1b6-b0a3-41f6-9fd5-0513b9f1d927__web_search_exa"
+  ],
+  "mcpServerNames": [
+    "Exa"
+  ]
+}
+</script>
+
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ENEM Diário</title>
+<style>
+:root{
+  --bg:#f4f5fb; --bg2:#eef0f9; --card:#ffffff; --text:#1a1c2e; --muted:#646b8a;
+  --line:#e6e8f2; --rule:#cdd3ea; --shadow:0 8px 30px rgba(30,34,70,.08);
+  --shadow-sm:0 2px 10px rgba(30,34,70,.06); --radius:18px; --ok:#16a34a; --bad:#dc2626;
+  --serif:Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#0e1020; --bg2:#141731; --card:#1a1d36; --text:#eef0fb; --muted:#9aa2c4;
+  --line:#272b4a; --rule:#3a3f66; --shadow:0 10px 40px rgba(0,0,0,.4); --shadow-sm:0 2px 12px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:linear-gradient(180deg,var(--bg),var(--bg2));color:var(--text);
+  min-height:100vh;line-height:1.5;-webkit-font-smoothing:antialiased;padding-bottom:60px}
+.wrap{max-width:1080px;margin:0 auto;padding:18px}
+button{font-family:inherit;cursor:pointer;border:none}
+
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;
+  background:linear-gradient(135deg,#7c3aed,#2563eb);box-shadow:var(--shadow-sm)}
+.brand h1{font-size:19px;letter-spacing:-.3px}
+.brand p{font-size:12px;color:var(--muted)}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;
+  font-size:12.5px;font-weight:600;box-shadow:var(--shadow-sm);display:flex;align-items:center;gap:6px}
+.pill.streak{color:#d97706}
+.tgl{width:40px;height:40px;border-radius:11px;background:var(--card);border:1px solid var(--line);
+  font-size:18px;box-shadow:var(--shadow-sm);display:grid;place-items:center}
+
+.hero{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;
+  margin-bottom:20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;
+  background:radial-gradient(circle,rgba(124,58,237,.18),transparent 70%)}
+.hero .h-tag{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+.hero h2{font-size:25px;margin:6px 0 4px;letter-spacing:-.5px}
+.hero p{color:var(--muted);font-size:14px;margin-bottom:14px;max-width:560px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
+  box-shadow:var(--shadow-sm);text-align:left;position:relative;transition:transform .16s,box-shadow .16s;
+  overflow:hidden;display:flex;flex-direction:column;min-height:158px}
+.card::before{content:"";position:absolute;left:0;top:0;height:5px;width:100%;background:var(--c)}
+.card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.card.today{box-shadow:0 0 0 2px var(--c),var(--shadow)}
+.c-top{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.c-ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:21px;
+  background:color-mix(in srgb,var(--c) 16%,transparent)}
+.c-day{margin-left:auto;font-size:11px;font-weight:700;color:var(--c);
+  background:color-mix(in srgb,var(--c) 12%,transparent);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.card h3{font-size:15.5px;letter-spacing:-.2px;margin-bottom:5px;line-height:1.25}
+.card .subs{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:auto}
+.badge-today{position:absolute;top:14px;right:14px;font-size:10px;font-weight:800;color:#fff;background:var(--c);
+  padding:3px 8px;border-radius:999px;letter-spacing:.5px}
+.chk{font-size:11px;font-weight:700;color:var(--ok);margin-top:7px}
+
+.btn{background:var(--card);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:11px;
+  font-weight:600;font-size:13.5px;box-shadow:var(--shadow-sm);transition:transform .12s,filter .12s;display:inline-flex;
+  align-items:center;gap:7px}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:linear-gradient(135deg,var(--c,#7c3aed),color-mix(in srgb,var(--c,#7c3aed) 60%,#2563eb));
+  color:#fff;border:none}
+.btn[disabled]{opacity:.5;cursor:not-allowed;transform:none}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
+
+.view{animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+.back{background:none;color:var(--muted);font-weight:600;font-size:13.5px;padding:6px 0;margin-bottom:14px;
+  display:inline-flex;align-items:center;gap:6px}
+.back:hover{color:var(--text)}
+.ahead{border-radius:var(--radius);padding:24px 26px;color:#fff;margin-bottom:18px;position:relative;overflow:hidden;
+  background:linear-gradient(120deg,var(--c),color-mix(in srgb,var(--c) 55%,#111))}
+.ahead .ic{font-size:30px}
+.ahead h2{font-size:23px;letter-spacing:-.4px;margin:8px 0 4px}
+.ahead p{opacity:.92;font-size:13.5px}
+
+.cur-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;background:var(--card);
+  border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;padding:14px 18px;
+  box-shadow:var(--shadow-sm);font-size:14px}
+.cur-box b{color:var(--text)}
+
+.acc{display:flex;flex-direction:column;gap:12px}
+.acc-item{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm);overflow:hidden}
+.acc-item.open{box-shadow:0 0 0 1.5px var(--c),var(--shadow-sm)}
+.acc-head{width:100%;display:flex;align-items:center;gap:12px;padding:15px 18px;background:none;text-align:left}
+.acc-head:hover{background:var(--bg2)}
+.acc-ic{font-size:18px}
+.acc-title{font-family:var(--serif);font-weight:700;font-size:16px;color:var(--c);letter-spacing:-.2px;flex:1;line-height:1.3}
+.acc-date{font-size:11px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.chev{transition:transform .2s;color:var(--muted);font-size:12px}
+.acc-item.open .chev{transform:rotate(180deg)}
+.acc-body{display:none;padding:4px 20px 22px;border-top:1px solid var(--line)}
+.acc-item.open .acc-body{display:block;animation:fade .2s}
+.acc-body .lesson{padding:0;border:none;box-shadow:none;background:transparent;border-radius:0}
+
+.lesson{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow-sm)}
+.l-title{text-align:center;font-weight:800;font-size:19px;color:var(--c);letter-spacing:-.3px;margin:6px 0 3px;line-height:1.3;font-family:var(--serif)}
+.gen-date{text-align:center;font-size:11.5px;color:var(--muted);font-style:italic;margin-bottom:16px}
+.lesson .lead{font-family:var(--serif);font-size:16.5px;line-height:1.78;margin-bottom:6px}
+.sec-t{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+  margin:18px 0 9px;display:flex;align-items:center;gap:7px}
+
+.gen-steps{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:16px}
+.gen-steps .gs-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.gs-label{font-size:12.5px;font-weight:700;color:var(--c)}
+.gs-count{font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.subtopic{margin-top:18px}
+.sub-title{font-family:var(--serif);font-weight:800;font-size:15.5px;color:var(--text);margin-bottom:7px;
+  padding-left:11px;border-left:3px solid var(--c);line-height:1.35}
+.sub-content p{font-family:var(--serif);font-size:15.5px;line-height:1.82;margin-bottom:11px}
+.sub-content p:last-child{margin-bottom:0}
+
+.points{list-style:none;display:flex;flex-direction:column;gap:9px}
+.points li{font-family:var(--serif);font-size:15.5px;line-height:1.68;padding-left:26px;position:relative}
+.points li::before{content:"";position:absolute;left:4px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.box{background:var(--bg2);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;
+  padding:15px 18px;font-family:var(--serif);font-size:15.5px;line-height:1.72}
+.diagram{margin:18px auto;max-width:660px;text-align:center;background:#f7f9ff;border:1px solid #e3e8f5;border-radius:12px;padding:18px}
+.diagram svg{width:100%;height:auto;display:block}
+.mini-load{font-size:12.5px;color:var(--muted);padding:8px 0;display:flex;align-items:center;gap:9px}
+.mini-load::before{content:"";width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--c,#7c3aed);
+  border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+.stage-err{font-size:13px;color:var(--muted);background:color-mix(in srgb,var(--bad) 7%,transparent);
+  border:1px dashed color-mix(in srgb,var(--bad) 35%,transparent);border-radius:10px;padding:10px 13px;line-height:1.5;margin-top:4px}
+.btn-mini{font-size:12px;font-weight:700;color:var(--c);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 10px;margin-left:4px}
+
+.pq{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:17px;background:var(--bg2)}
+.q-num{font-size:11px;font-weight:800;color:var(--c);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.pq .qe{font-weight:600;font-size:14.5px;line-height:1.55;margin-bottom:13px;white-space:pre-wrap}
+.alts{display:flex;flex-direction:column;gap:8px}
+.alt{display:flex;gap:11px;align-items:flex-start;padding:11px 14px;border:1.5px solid var(--line);border-radius:11px;
+  background:var(--card);font-size:14px;line-height:1.5;text-align:left;transition:.12s;width:100%}
+.alt:hover:not(.locked){border-color:var(--c)}
+.alt .l{font-weight:800;color:var(--c);min-width:18px}
+.alt .alt-txt{flex:1}
+.alt.locked{cursor:default}
+.alt.correct{border-color:#16a34a;border-width:2.5px;background:color-mix(in srgb,#16a34a 20%,transparent)}
+.alt.correct .l{color:#15803d}
+.alt.correct .alt-txt{font-weight:600}
+.alt.wrong{border-color:var(--bad);border-width:2px;background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.alt.wrong .l{color:var(--bad)}
+.alt-tag{font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;align-self:center;margin-left:6px}
+.alt-tag.ok{background:#16a34a;color:#fff}
+.alt-tag.bad{background:var(--bad);color:#fff}
+.exp{margin-top:13px;font-size:13.5px;line-height:1.6;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px;display:none}
+.exp.show{display:block}
+.exp b{color:var(--text)}
+.exp .gab{color:#16a34a;font-weight:800}
+.origem{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;letter-spacing:.4px;text-transform:uppercase}
+.origem.real{background:color-mix(in srgb,#0ea5e9 16%,transparent);color:#0284c7}
+.origem.nova{background:color-mix(in srgb,#8b5cf6 16%,transparent);color:#7c3aed}
+
+.comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:6px}
+.comp-mini{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.comp-mini .n{font-size:11px;font-weight:800;color:var(--c)}
+.comp-mini .t{font-size:13px;font-weight:600;margin-top:2px;line-height:1.35}
+
+.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.q .qhead{display:flex;align-items:center;gap:8px;margin-bottom:11px;flex-wrap:wrap}
+.q .num{font-size:12px;font-weight:800;color:var(--c)}
+.q .area-t{font-size:11px;color:var(--muted)}
+.score-big{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:18px;box-shadow:var(--shadow-sm)}
+.score-big .v{font-size:46px;font-weight:800;letter-spacing:-1px;background:linear-gradient(135deg,#7c3aed,#2563eb);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.score-big .l{color:var(--muted);font-size:13.5px;margin-top:2px}
+
+.sheet-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-sm)}
+.tema-box{background:var(--bg2);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.tema-box .tl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.tema-box .tt{font-family:var(--serif);font-size:16px;line-height:1.5;margin-top:4px}
+.sheet{display:flex;background:#fffdf6;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+[data-theme="dark"] .sheet{background:#1c1f3a}
+.gutter{flex:0 0 38px;padding:14px 0 0;background:color-mix(in srgb,var(--c) 7%,transparent);border-right:1px solid var(--rule);text-align:center;user-select:none}
+.gutter div{height:34px;line-height:34px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sheet textarea{flex:1;border:none;outline:none;resize:vertical;background:transparent;color:#15171f;
+  font-family:var(--serif);font-size:16px;line-height:34px;padding:14px 18px;min-height:476px;
+  background-image:repeating-linear-gradient(transparent,transparent 33px,var(--rule) 33px,var(--rule) 34px)}
+[data-theme="dark"] .sheet textarea{color:#e9ebfb}
+.counters{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0 6px;font-size:12.5px;color:var(--muted);font-weight:600}
+.counters .over{color:var(--bad)}
+
+.feedback{margin-top:8px}
+.nota-total{text-align:center;border-radius:var(--radius);padding:24px;color:#fff;margin-bottom:18px;background:linear-gradient(120deg,var(--c),color-mix(in srgb,var(--c) 55%,#111))}
+.nota-total .v{font-size:52px;font-weight:800;letter-spacing:-1px}
+.nota-total .l{opacity:.9;font-size:14px}
+.comp-bar{margin-bottom:13px}
+.comp-bar .cb-top{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;margin-bottom:5px}
+.comp-bar .cb-top .pts{color:var(--c)}
+.track{height:9px;background:var(--bg2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+.track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 50%,#2563eb))}
+.comp-bar .cm{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.flist{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.flist h4{font-size:13px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.flist ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.flist li{font-size:14px;line-height:1.55;padding-left:24px;position:relative}
+.flist.err li::before{content:"✕";position:absolute;left:2px;color:var(--bad);font-weight:800}
+.flist.ok li::before{content:"✓";position:absolute;left:2px;color:var(--ok);font-weight:800}
+.flist.tip li::before{content:"→";position:absolute;left:2px;color:var(--c);font-weight:800}
+
+.share-sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.share-sec h4{font-size:14.5px;margin-bottom:6px}
+.share-sec p{font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px}
+.share-sec ol{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 12px 18px}
+.share-status{font-size:12.5px;font-weight:600;margin-top:10px;min-height:16px}
+.share-status.ok{color:var(--ok)}
+.share-status.err{color:var(--bad)}
+
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.spinner{width:38px;height:38px;border:3.5px solid var(--line);border-top-color:var(--c,#7c3aed);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{color:var(--muted);font-size:13.5px;font-weight:600}
+.prog{width:100%;height:7px;background:var(--bg2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;background:var(--c,#7c3aed);transition:width .35s;width:0}
+.loading .prog{width:240px;max-width:80%}
+.error-banner{background:color-mix(in srgb,var(--bad) 10%,transparent);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:11px}
+.error-banner .et{font-weight:700;color:var(--bad);display:flex;gap:8px;align-items:center}
+.error-banner .em{font-size:13px;color:var(--muted);word-break:break-word}
+.notice{font-size:12.5px;color:var(--muted);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 13px;margin-bottom:12px;line-height:1.5}
+footer{text-align:center;color:var(--muted);font-size:11.5px;margin-top:34px;line-height:1.7}
+
+@media(max-width:560px){
+  .wrap{padding:14px}
+  .hero h2{font-size:21px}
+  .lesson,.sheet-card{padding:18px}
+  .acc-body{padding:4px 14px 18px}
+  .ahead{padding:20px}
+  .gutter{flex-basis:30px}
+  .sheet textarea{font-size:15px;padding:14px 12px}
+}
+/* ===== EXPLICAÇÃO VISUAL ===== */
+.viz{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:6px 0 4px}
+.viz-h{font-family:var(--serif);font-weight:700;font-size:16px;color:var(--c);margin-bottom:4px}
+.viz-intro{font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+.viz-txt{font-size:14.5px;line-height:1.6;color:var(--text)}
+.viz-steps{display:flex;flex-direction:column;gap:10px}
+.viz-step{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.viz-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.viz-sc{flex:1;min-width:0}
+.viz-st{font-weight:700;font-size:13.5px;margin-bottom:4px;color:var(--text)}
+.viz-expr{font-family:var(--serif);font-size:16.5px;background:color-mix(in srgb,var(--c) 10%,transparent);border-left:3px solid var(--c);padding:9px 12px;border-radius:6px;margin:5px 0;color:var(--text);overflow-x:auto;white-space:pre-wrap}
+.viz-formula{font-family:var(--serif);font-size:22px;text-align:center;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;overflow-x:auto;white-space:nowrap}
+.viz-parts{display:flex;flex-direction:column;gap:8px}
+.viz-part{display:flex;gap:10px;align-items:baseline}
+.viz-sym{flex:none;min-width:34px;text-align:center;font-family:var(--serif);font-weight:800;font-size:16px;color:#fff;background:var(--c);border-radius:6px;padding:2px 6px}
+.viz-pn{font-size:14.5px;color:var(--text);line-height:1.5}
+.viz-formula{font-family:var(--serif);font-size:24px;text-align:center;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px;overflow-x:auto;white-space:nowrap}
+.viz-flow{display:flex;flex-direction:column;align-items:stretch}
+.viz-fb{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:11px 14px}
+.viz-ft{font-weight:700;font-size:13.5px;color:var(--c);margin-bottom:3px}
+.viz-arrow{text-align:center;color:var(--c);font-size:18px;font-weight:800;line-height:1.1;margin:3px 0}
+.viz-cmp{display:grid;gap:10px}
+.viz-col{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:10px 12px}
+.viz-colh{font-weight:800;font-size:13px;color:var(--c);text-align:center;margin-bottom:8px;text-transform:uppercase;letter-spacing:.3px}
+.viz-col ul{margin:0;padding-left:18px}
+.viz-col li{font-size:12.5px;line-height:1.5;margin-bottom:5px;color:var(--text)}
+.viz-graph{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;max-width:520px;margin:0 auto}
+.vg{width:100%;height:auto;display:block}
+.vg-grid{stroke:var(--line);stroke-width:1}
+.vg-axis{stroke:var(--rule);stroke-width:1.5}
+.vg-line{fill:none;stroke:var(--c);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.vg-dot{fill:var(--c)}
+.vg-tick{fill:var(--muted);font-size:12px;font-family:var(--sans)}
+.vg-lab{fill:var(--text);font-size:13px;font-weight:700;font-family:var(--sans)}
+.viz-cap{font-size:12.5px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.45}
+/* ===== ILUSTRAÇÃO/DIAGRAMA POR TÓPICO + AULA DA PROFESSORA ===== */
+.viz-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:14px 0 8px}
+.sub-extra{margin-top:10px}
+.teacher{display:flex;flex-direction:column}
+.tp-list{display:flex;flex-direction:column;gap:12px}
+.tp{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.tp-board{flex:0 0 124px;background:linear-gradient(135deg,#1f2937,#0f172a);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 12px;position:relative}
+[data-theme="dark"] .tp-board{background:linear-gradient(135deg,#0b1220,#020617)}
+.tp-n{position:absolute;top:8px;left:8px;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.tp-destaque{font-family:var(--serif);font-weight:800;font-size:17px;text-align:center;line-height:1.25;color:#fff}
+.tp-ic{font-size:26px}
+.tp-talk{flex:1;padding:13px 15px;min-width:0}
+.tp-title{font-weight:800;font-size:14.5px;color:var(--c);margin-bottom:5px}
+.tp-fala{font-family:var(--serif);font-size:14px;line-height:1.6;color:var(--text)}
+.tp-prof{margin-right:6px}
+@media(max-width:560px){.tp{flex-direction:column}.tp-board{flex-basis:auto;padding:18px;min-height:84px}}
+/* ===== FONTES PARA CONFERIR ===== */
+.sources{margin-top:6px}
+.src-warn{background:color-mix(in srgb,#d97706 13%,transparent);border:1px solid color-mix(in srgb,#d97706 40%,transparent);border-radius:12px;padding:12px 15px;font-size:13.5px;line-height:1.6;color:var(--text);margin-bottom:12px}
+.src-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin:0}
+.src-list li{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-size:14.5px;line-height:1.5}
+.src-tipo{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);padding:2px 8px;border-radius:999px;margin-left:6px;white-space:nowrap}
+.src-det{font-size:13.5px;color:var(--muted);margin:5px 0 8px;line-height:1.55}
+.src-link{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--c);text-decoration:none}
+.src-link:hover{text-decoration:underline}
+.src-search{display:inline-flex;align-items:center;gap:6px;margin-top:12px;text-decoration:none}
+.src-fonte{font-size:12.5px;font-weight:800;color:var(--c);margin-bottom:9px}
+.src-dom{display:inline-block;font-size:11.5px;color:var(--muted);margin-left:8px}
+.notice.ai-off{border-color:color-mix(in srgb,#d97706 45%,transparent);background:color-mix(in srgb,#d97706 13%,transparent);color:var(--text);font-size:13.5px;line-height:1.6}
+/* ===== ESQUEMA VISUAL (desenhado pelo app — sem sobreposição) ===== */
+.esquema{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px}
+.esq-centro{display:block;text-align:center;font-family:var(--serif);font-weight:800;font-size:18px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#111));border-radius:10px;padding:11px 14px;margin-bottom:14px;line-height:1.3}
+.esq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.esq-item{display:flex;gap:11px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+.esq-ic{font-size:24px;line-height:1.05;flex:none}
+.esq-tx{min-width:0}
+.esq-rot{font-weight:800;font-size:14px;color:var(--c);line-height:1.25}
+.esq-desc{font-size:13px;color:var(--muted);line-height:1.5;margin-top:3px}
+/* ===== PAINEL DE EVOLUÇÃO DA REDAÇÃO ===== */
+.evo{background:var(--bg2);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;padding:16px;margin-bottom:18px}
+.evo-h{font-family:var(--serif);font-weight:800;font-size:16px;color:var(--c);margin-bottom:12px}
+.evo-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:6px}
+.evo-card{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 8px;text-align:center}
+.evo-n{font-size:23px;font-weight:800;color:var(--c);line-height:1.05}
+.evo-l{font-size:11px;color:var(--muted);margin-top:3px}
+@media(max-width:560px){.evo-stats{grid-template-columns:repeat(2,1fr)}}
+/* ===== PERGUNTE AO PROFESSOR ===== */
+.prof-box{background:linear-gradient(135deg,color-mix(in srgb,#4f46e5 10%,var(--card)),var(--card));border:1px solid var(--line);border-left:4px solid #4f46e5;border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:var(--shadow-sm)}
+.prof-head{display:flex;gap:13px;align-items:flex-start;margin-bottom:13px}
+.prof-ava{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:grid;place-items:center;font-size:25px;flex:none;box-shadow:var(--shadow-sm)}
+.prof-title{font-family:var(--serif);font-weight:800;font-size:18px;color:var(--text);letter-spacing:-.2px;line-height:1.2}
+.prof-sub{font-size:13px;color:var(--muted);line-height:1.5;margin-top:3px}
+.prof-input{width:100%;border:1px solid var(--line);border-radius:11px;background:var(--bg2);color:var(--text);font-family:var(--sans);font-size:14.5px;line-height:1.55;padding:12px 14px;resize:vertical;min-height:60px;outline:none}
+.prof-input:focus{border-color:#4f46e5}
+.prof-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:11px}
+/* ===== MENTE CALCULOSA ===== */
+.calc-input{width:100%;border:1px solid var(--line);border-radius:11px;background:var(--bg2);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.55;padding:12px 14px;resize:vertical;min-height:56px;outline:none}
+.calc-input:focus{border-color:#0d9488}
+.calc-kb{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.calc-key{font-family:var(--serif);font-size:14px;font-weight:700;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 11px;min-width:38px;box-shadow:var(--shadow-sm)}
+.calc-key:hover{border-color:#0d9488;color:#0d9488}
+.calc-cats{display:flex;flex-wrap:wrap;gap:7px}
+.calc-cat{font-size:12.5px;font-weight:700;color:#0d9488;background:color-mix(in srgb,#0d9488 12%,transparent);border:1px solid color-mix(in srgb,#0d9488 30%,transparent);border-radius:999px;padding:6px 12px}
+.calc-cat:hover{background:color-mix(in srgb,#0d9488 20%,transparent)}
+.calc-interp{font-size:13.5px;color:var(--muted);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-bottom:12px;line-height:1.55}
+.calc-resp{background:linear-gradient(120deg,#0d9488,color-mix(in srgb,#0d9488 55%,#111));color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.calc-resp-l{font-size:11px;text-transform:uppercase;letter-spacing:.8px;opacity:.85;font-weight:700}
+.calc-resp-v{font-family:var(--serif);font-size:21px;font-weight:800;margin-top:3px;line-height:1.3;word-break:break-word}
+/* ===== CAPA PREMIUM (Higgsfield) ===== */
+.capa-prem{margin:12px auto 6px;max-width:660px}
+.capa-prem img{width:100%;border-radius:12px;border:1px solid var(--line);display:block;box-shadow:var(--shadow-sm)}
+.capa-cap{font-size:11.5px;color:var(--muted);text-align:center;margin-top:5px}
+.capa-slot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;margin:10px 0 4px}
+.capa-note{font-size:12px;color:var(--bad);max-width:460px;line-height:1.45}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">🎓</div>
+      <div><h1>ENEM Diário</h1><p>Aulas, simulados e redação com IA</p></div>
+    </div>
+    <div class="pill streak" id="streakPill" title="Dias seguidos estudando">🔥 <span id="streakN">9</span> dias</div>
+    <div class="pill" id="datePill">📅 Quinta, 2 jul</div>
+    <button class="tgl" id="shareBtn" title="Compartilhar &amp; dados">📤</button>
+    <button class="tgl" id="themeBtn" title="Tema claro/escuro">🌙</button>
+  </div>
+  <div id="app"><div class="view"><button class="back" data-go="home">← Início</button>
+  <div class="ahead" style="--c:#0ea5e9"><div class="ic">📤</div><h2>Compartilhar &amp; Dados</h2><p>Envie o app para outras pessoas e leve seu estudo para outros aparelhos.</p></div>
+  <div class="share-sec">
+    <h4>📲 Enviar o app para outras pessoas</h4>
+    <p>Este app roda como um artefato ao vivo do Cowork, com a IA do Claude embutida. Para compartilhar:</p>
+    <ol><li>Use o menu do artefato (no topo desta janela) para compartilhar, ou baixe o arquivo abaixo.</li><li>Quem receber precisa abrir no Cowork para as funções de IA funcionarem.</li></ol>
+    <div class="btn-row" style="margin:0"><button class="btn btn-primary" style="--c:#0ea5e9" id="btnShare">📤 Compartilhar link</button><button class="btn" id="btnDl">⬇️ Baixar app (.html)</button></div>
+  </div>
+  <div class="share-sec">
+    <h4>💾 Seus dados (levar para outro aparelho)</h4>
+    <p>Todo o histórico já gerado é <b>preservado sem alterações</b> e incluído por completo na exportação: aulas (com ilustrações, diagramas, aula da professora e fontes), simulados e redações. Exporte aqui e importe no outro aparelho para levar tudo — nada se perde.</p>
+    <div class="btn-row" style="margin:0"><button class="btn" id="btnExp">💾 Exportar meus dados</button><button class="btn" id="btnImp">📂 Importar dados</button>
+     <input type="file" accept="application/json,.json" id="impFile" style="display:none"></div>
+    <div class="share-status" id="shStatus"></div>
+  </div>
+  <div class="share-sec">
+    <h4>🛠️ Diagnóstico (se algo der errado)</h4>
+    <p>Se aparecer qualquer erro no app, copie o relatório aqui e me envie no chat — assim eu corrijo direto, sem precisar adivinhar pelo print.</p>
+    <div class="btn-row" style="margin:0"><button class="btn" id="btnDiag">📋 Copiar relatório de erros</button></div>
+    <div class="share-status" id="diagStatus"></div>
+  </div></div></div>
+  <footer>
+    Conteúdo e ilustrações gerados por IA (Claude) e podem conter imprecisões — confira sempre.<br>
+    Base: Matriz de Referência do ENEM/INEP · provas e gabaritos em gov.br/inep
+  </footer>
+</div>
+
+<script>
+"use strict";
+const DIAS=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const MESES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+
+const AREAS=[
+ {id:"ling",dia:1,cor:"#7c3aed",icon:"📚",nome:"Linguagens, Códigos e suas Tecnologias",
+  materias:"Português · Literatura · Inglês · Artes · Ed. Física · Tecnologias",
+  topicos:["Funções da linguagem","Figuras de linguagem","Variedades linguísticas e norma padrão",
+   "Coesão e coerência textual","Gêneros textuais e tipologia","Interpretação de texto e inferência",
+   "Intertextualidade","Estratégias argumentativas e persuasão","Movimentos literários: do Quinhentismo ao Romantismo",
+   "Realismo, Naturalismo e Parnasianismo","Modernismo brasileiro","Língua inglesa: vocabulário e cognatos",
+   "Língua inglesa: compreensão de texto e função social","Arte como saber cultural e estético",
+   "Linguagem corporal e Educação Física","Tecnologias da comunicação e gêneros digitais","Semântica: denotação e conotação"]},
+ {id:"mat",dia:2,cor:"#2563eb",icon:"📐",nome:"Matemática e suas Tecnologias",
+  materias:"Matemática básica e aplicada",
+  topicos:["Razão, proporção e regra de três","Porcentagem e juros","Conjuntos numéricos e operações",
+   "Sequências e progressões (PA e PG)","Análise combinatória e contagem","Probabilidade",
+   "Estatística: média, moda e mediana","Estatística: gráficos e dispersão","Funções do 1º grau",
+   "Funções do 2º grau","Função exponencial e logarítmica","Geometria plana: áreas e perímetros",
+   "Geometria espacial: volumes","Trigonometria no triângulo retângulo","Grandezas, medidas e escalas",
+   "Plano cartesiano e geometria analítica","Matemática financeira aplicada"]},
+ {id:"hum",dia:3,cor:"#ea580c",icon:"🌎",nome:"Ciências Humanas e suas Tecnologias",
+  materias:"História · Geografia · Filosofia · Sociologia",
+  topicos:["Cultura material, imaterial e patrimônio","Conquista da América e povos indígenas",
+   "História e cultura afro-brasileira","Revolução Industrial e mundo do trabalho","Revoluções burguesas e Iluminismo",
+   "Imperialismo e neocolonialismo","Guerras Mundiais e período entreguerras","Guerra Fria e mundo bipolar",
+   "Ditaduras na América Latina e Estado Novo","Globalização e nova ordem mundial","Formação territorial brasileira",
+   "Cartografia e representação do espaço","Urbanização e segregação espacial","Questões ambientais e sustentabilidade",
+   "Movimentos sociais e cidadania","Filosofia: política e contrato social","Sociologia: Marx, Weber e Durkheim",
+   "Estruturas produtivas: fordismo e toyotismo","Agronegócio e questão agrária"]},
+ {id:"nat",dia:4,cor:"#16a34a",icon:"🧪",nome:"Ciências da Natureza e suas Tecnologias",
+  materias:"Química · Física · Biologia",
+  topicos:["Física: cinemática e movimento","Física: leis de Newton e dinâmica","Física: trabalho, energia e potência",
+   "Física: gravitação e leis de Kepler","Física: eletricidade e circuitos","Física: ondas, som e óptica",
+   "Física: termologia e termodinâmica","Química: modelos atômicos e tabela periódica","Química: ligações químicas",
+   "Química: estequiometria","Química: soluções e concentração","Química: ácidos, bases, sais e pH",
+   "Química: termoquímica e eletroquímica","Química orgânica: funções e reações","Biologia: citologia e metabolismo",
+   "Biologia: fotossíntese e respiração","Biologia: genética e leis de Mendel","Biologia: evolução",
+   "Biologia: ecologia e ciclos biogeoquímicos","Biologia: fisiologia humana e saúde"]},
+ {id:"red",dia:5,cor:"#db2777",icon:"✍️",nome:"Redação",
+  materias:"Estrutura da redação nota 1000",
+  topicos:["Visão geral: o que é a redação nota 1000 e as 5 competências","Competência 1: domínio da norma culta",
+   "Competência 2: tema e estrutura dissertativo-argumentativa","Competência 3: argumentação e repertório sociocultural",
+   "Competência 4: coesão, conectivos e progressão","Competência 5: proposta de intervenção completa",
+   "Como construir uma introdução forte","Como desenvolver os parágrafos argumentativos",
+   "Como escrever uma conclusão com proposta de intervenção","Repertórios legitimados e como usá-los",
+   "Erros que zeram ou derrubam a nota","Tese e ponto de vista: como definir"]}
+];
+const SIM={id:"sim",dia:6,cor:"#dc2626",icon:"📝",nome:"Simulado da Semana",
+  materias:"20 questões (A–E) sobre as áreas 1 a 4"};
+const REDSIM={id:"redsim",dia:6,cor:"#0891b2",icon:"🖋️",nome:"Simulador de Redação",
+  materias:"Folha de 30 linhas + correção pelas 5 competências"};
+const PROF={id:"prof",cor:"#4f46e5",icon:"👩‍🏫",nome:"ENEM",titulo:"Pergunte ao Professor",materias:"Tire qualquer dúvida — o professor monta uma aula completa"};
+const CALC={id:"calc",cor:"#0d9488",icon:"🧮",nome:"Matemática",titulo:"Mente Calculosa",materias:"Calculadora de matemática por IA — resposta + passo a passo"};
+
+const TEMAS=[
+ "Os desafios para o combate à desinformação e às fake news no Brasil",
+ "Caminhos para a valorização da saúde mental dos jovens na sociedade brasileira",
+ "O estigma associado às doenças mentais na sociedade brasileira",
+ "Democratização do acesso ao cinema e à cultura no Brasil",
+ "Desafios para o enfrentamento da invisibilidade do trabalho de cuidado realizado pela mulher",
+ "Invisibilidade e registro civil: garantia de acesso à cidadania no Brasil",
+ "Desafios para a valorização de comunidades e povos tradicionais no Brasil",
+ "Manipulação do comportamento do usuário pelo controle de dados na internet",
+ "O impacto da inteligência artificial no mundo do trabalho no Brasil",
+ "Caminhos para combater o etarismo contra os idosos na sociedade brasileira",
+ "Desafios para a universalização do saneamento básico no Brasil",
+ "A persistência do analfabetismo funcional no Brasil contemporâneo",
+ "Educação financeira como instrumento de cidadania no Brasil",
+ "Desafios para reduzir o desperdício de alimentos no Brasil",
+ "O combate à evasão escolar no ensino médio brasileiro",
+ "A importância da preservação da memória e do patrimônio cultural brasileiro"
+];
+
+/* STORAGE — localStorage (persiste entre recarregamentos e reinícios no Cowork) */
+/* ===== GARANTIA DE PRESERVAÇÃO DO HISTÓRICO =====
+   Todas as aulas, simulados e redações já gerados ficam salvos em localStorage sob o prefixo "enem:".
+   Estes dados NUNCA são apagados nem reescritos por atualizações do app: campos novos
+   (ilustração/diagrama por tópico, aula da professora, fontes para conferir, etc.) são SEMPRE
+   ADICIONADOS de forma retrocompatível — aulas antigas continuam abrindo normalmente, sem alteração.
+   "Exportar meus dados" varre TODAS as chaves "enem:" (ver allDataKeys) e salva tudo num único .json;
+   "Importar dados" restaura tudo em qualquer aparelho. Nada do histórico é perdido numa transferência. */
+const STK="enem:";const mem={};let storageOK=true;
+const STORE_KEYS=["theme","days","readToday","off","simLast","redTema","redDraft"];
+const Store={
+ async getRaw(k){try{const v=localStorage.getItem(STK+k);if(typeof v==="string")return v;}catch(e){}return (k in mem)?mem[k]:null;},
+ async setRaw(k,v){mem[k]=v;try{localStorage.setItem(STK+k,v);return true;}catch(e){storageOK=false;return false;}},
+ async getJSON(k){const s=await this.getRaw(k);if(!s)return null;try{return JSON.parse(s);}catch(e){return null;}},
+ async setJSON(k,o){return await this.setRaw(k,JSON.stringify(o));}
+};
+
+/* HELPERS */
+const $=s=>document.querySelector(s);
+const app=$("#app");
+const __diag=[];
+function logDiag(m){try{__diag.push(new Date().toLocaleTimeString()+" — "+String(m).slice(0,300));if(__diag.length>50)__diag.shift();}catch(e){}}
+window.addEventListener("error",e=>logDiag("JS: "+(e.message||"erro")+(e.lineno?" (linha "+e.lineno+")":"")));
+window.addEventListener("unhandledrejection",e=>logDiag("Promessa: "+((e.reason&&e.reason.message)||e.reason||"erro")));
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function dayNum(d){d=d||new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);}
+function fmtData(d){return `${DIAS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]}`;}
+function fmtTs(ts){const d=new Date(ts);const p=n=>String(n).padStart(2,"0");
+ return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function findArea(id){return AREAS.find(a=>a.id===id);}
+function topicIndex(area,offset){const n=area.topicos.length;return ((dayNum()+(offset||0))%n+n)%n;}
+function paragraphsHTML(text){if(!text)return "";return String(text).split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join("");}
+function scrollToItem(item){try{const y=item.getBoundingClientRect().top+window.scrollY-90;window.scrollTo({top:Math.max(0,y),behavior:"smooth"});}catch(e){}}
+
+function safeSVG(s){if(typeof s!=="string")return "";s=s.trim();if(!/^<svg[\s>]/i.test(s))return "";
+ if(/<script/i.test(s)||/\son\w+\s*=/i.test(s)||/javascript:/i.test(s))return "";if(s.length>9000)return "";return s;}
+function extractSVG(t){if(!t)return "";const m=t.match(/<svg[\s\S]*?<\/svg>/i);return m?safeSVG(m[0]):"";}
+/* Faz o SVG da IA escalar uniformemente para preencher o container: o texto fica
+   maior junto com o desenho, SEM distorcer o layout (evita rótulos sobrepostos). */
+function bumpSVG(svg){if(!svg)return "";
+ if(!/viewBox\s*=/i.test(svg)){const wm=svg.match(/<svg[^>]*?\swidth\s*=\s*["']?([\d.]+)/i);const hm=svg.match(/<svg[^>]*?\sheight\s*=\s*["']?([\d.]+)/i);
+  if(wm&&hm)svg=svg.replace(/<svg/i,'<svg viewBox="0 0 '+wm[1]+' '+hm[1]+'"');}
+ svg=svg.replace(/(<svg[^>]*?)\swidth\s*=\s*["'][^"']*["']/i,'$1');
+ svg=svg.replace(/(<svg[^>]*?)\sheight\s*=\s*["'][^"']*["']/i,'$1');
+ if(!/preserveAspectRatio\s*=/i.test(svg))svg=svg.replace(/<svg/i,'<svg preserveAspectRatio="xMidYMid meet"');
+ return svg;}
+function extractText(d){if(!d||!Array.isArray(d.content))return "";
+ return d.content.filter(b=>b&&b.type==="text"&&typeof b.text==="string").map(b=>b.text).join("\n").trim();}
+function sanitizeJSON(s){let out="",inStr=false,esc=false;for(let i=0;i<s.length;i++){const ch=s[i];
+ if(esc){out+=ch;esc=false;continue;}
+ if(ch==="\\"){out+=ch;esc=true;continue;}
+ if(ch==='"'){inStr=!inStr;out+=ch;continue;}
+ if(inStr){const c=ch.charCodeAt(0);
+  if(ch==="\n"){out+="\\n";continue;}if(ch==="\r"){out+="\\r";continue;}if(ch==="\t"){out+="\\t";continue;}
+  if(c<32){out+="\\u"+("0000"+c.toString(16)).slice(-4);continue;}}
+ out+=ch;}return out;}
+function repairJSON(sub){let inStr=false,escp=false;const stack=[];let out="";
+ for(let i=0;i<sub.length;i++){const ch=sub[i];out+=ch;
+  if(escp){escp=false;continue;}
+  if(ch==="\\"){escp=true;continue;}
+  if(ch==='"'){inStr=!inStr;continue;}
+  if(inStr)continue;
+  if(ch==="{"||ch==="[")stack.push(ch);else if(ch==="}"||ch==="]")stack.pop();}
+ if(inStr)out+='"';
+ let prev;do{prev=out;out=out.replace(/\s+$/,"")
+   .replace(/,?\s*"(?:[^"\\]|\\.)*"\s*:\s*$/,"")
+   .replace(/,\s*"(?:[^"\\]|\\.)*"\s*$/,"")
+   .replace(/[,:]\s*$/,"");}while(out!==prev);
+ for(let i=stack.length-1;i>=0;i--)out+=(stack[i]==="{"?"}":"]");
+ return out;}
+function extractJSON(t){if(!t)return null;let s=t.replace(/```json/gi,"").replace(/```/g,"").trim();
+ const fo=s.indexOf("{"),fa=s.indexOf("[");let st=-1;
+ if(fo===-1)st=fa;else if(fa===-1)st=fo;else st=Math.min(fo,fa);if(st===-1)return null;
+ const fix=x=>x.replace(/,\s*([}\]])/g,"$1");const cands=[];
+ const en=Math.max(s.lastIndexOf("}"),s.lastIndexOf("]"));
+ if(en>st){const sub=s.slice(st,en+1);cands.push(sub,sanitizeJSON(sub),fix(sub),fix(sanitizeJSON(sub)));}
+ const tail=sanitizeJSON(s.slice(st));const rep=repairJSON(tail);cands.push(rep,fix(rep));
+ for(const c of cands){try{const o=JSON.parse(c);if(o&&typeof o==="object")return o;}catch(e){}}return null;}
+
+/* IA via runtime do Cowork (window.cowork.askClaude) — sem chamada de rede direta no sandbox. */
+async function callClaude(userContent,opts){opts=opts||{};
+ if(!(window.cowork&&typeof window.cowork.askClaude==="function"))throw new Error("IA indisponível neste contexto. Abra o app dentro do Cowork.");
+ const prompt=opts.system?(opts.system+"\n\n"+userContent):userContent;
+ let lastErr=null;
+ for(let attempt=0;attempt<3;attempt++){
+  if(attempt>0)await sleep(900*attempt+Math.random()*400);
+  let out;
+  try{out=await window.cowork.askClaude(prompt,[]);}
+  catch(e){lastErr=new Error((e&&e.message)||"Falha de conexão com a IA");continue;}
+  const txt=normalizeAsk(out);
+  if(!txt){lastErr=new Error("A IA retornou vazio");continue;}
+  return txt;}
+ const fe=lastErr||new Error("Não foi possível obter resposta da IA");logDiag("IA: "+fe.message);throw fe;}
+function normalizeAsk(out){
+ if(out==null)return "";
+ if(typeof out==="string")return out.trim();
+ if(typeof out==="object"){
+  if(typeof out.text==="string")return out.text.trim();
+  if(typeof out.completion==="string")return out.completion.trim();
+  if(typeof out.response==="string")return out.response.trim();
+  if(typeof out.output==="string")return out.output.trim();
+  if(typeof out.result==="string")return out.result.trim();
+  if(typeof out.answer==="string")return out.answer.trim();
+  if(typeof out.message==="string")return out.message.trim();
+  if(typeof out.content==="string")return out.content.trim();
+  if(out.content&&typeof out.content==="object"&&typeof out.content.text==="string")return out.content.text.trim();
+  if(Array.isArray(out.content))return out.content.filter(b=>b&&typeof b.text==="string").map(b=>b.text).join("\n").trim();
+  if(Array.isArray(out.messages)){const m=out.messages[out.messages.length-1];if(m){if(typeof m.text==="string")return m.text.trim();if(typeof m.content==="string")return m.content.trim();if(Array.isArray(m.content))return m.content.filter(b=>b&&typeof b.text==="string").map(b=>b.text).join("\n").trim();}}
+ }
+ try{return String(out).trim();}catch(e){return "";}
+}
+
+function loadingHTML(msg,prog){return `<div class="loading"><div class="spinner"></div><p>${esc(msg)}</p>`+
+ (prog!=null?`<div class="prog"><i style="width:${prog}%"></i></div>`:"")+`</div>`;}
+function errorHTML(msg,retryId){return `<div class="error-banner"><div class="et">⚠️ Algo deu errado</div>`+
+ `<div class="em">${esc(msg)}</div><div><button class="btn" id="${retryId}">↻ Tentar de novo</button></div></div>`;}
+
+/* PROGRESSO */
+async function setReadToday(id){const key=new Date().toISOString().slice(0,10);const r=await Store.getJSON("readToday")||{};
+ r[key]=r[key]||{};r[key][id]=true;await Store.setJSON("readToday",r);}
+async function markStudied(){const today=new Date().toISOString().slice(0,10);
+ let days=await Store.getJSON("days")||[];if(!days.includes(today)){days.push(today);if(days.length>400)days=days.slice(-400);await Store.setJSON("days",days);}
+ renderStreak(days);}
+function calcStreak(days){if(!days||!days.length)return 0;const set=new Set(days);let n=0;const d=new Date();
+ for(;;){const k=d.toISOString().slice(0,10);if(set.has(k)){n++;d.setDate(d.getDate()-1);}else{if(n===0){d.setDate(d.getDate()-1);if(set.has(d.toISOString().slice(0,10)))continue;}break;}}return n;}
+function renderStreak(days){const e=$("#streakN");if(e)e.textContent=calcStreak(days);}
+
+/* HISTÓRICO */
+async function getHist(id){return await Store.getJSON("hist:"+id)||[];}
+async function saveHist(id,arr){if(arr.length>40)arr=arr.slice(0,40);await Store.setJSON("hist:"+id,arr);}
+async function getSimHist(){const a=await Store.getJSON("simHist");return Array.isArray(a)?a:[];}
+async function saveSimHist(arr){return await Store.setJSON("simHist",arr);}
+
+/* HOME */
+function aiDisponivel(){return !!(window.cowork&&typeof window.cowork.askClaude==="function");}
+function aiWarnHTML(){return aiDisponivel()?"":`<div class="notice ai-off">⚠️ Você está vendo o <b>arquivo HTML</b>. As funções de IA (gerar aulas, simulado, redação e fontes) só funcionam no <b>artefato ao vivo</b> do Cowork — abra o <b>“Enem Diário”</b> na seção <b>Artefatos</b> da barra lateral (não este arquivo). Seu histórico já salvo continua aparecendo aqui normalmente.</div>`;}
+function todayArea(){const wd=new Date().getDay();const a=AREAS.find(x=>x.dia===wd);
+ if(a)return {tipo:"area",a};if(wd===6)return {tipo:"sab"};return {tipo:"dom"};}
+async function renderHome(){
+ const read=await Store.getJSON("readToday")||{};const todayKey=new Date().toISOString().slice(0,10);
+ const ta=todayArea();let heroTag,heroH,heroP,heroBtn;
+ if(ta.tipo==="area"){heroTag=`Hoje é ${DIAS[new Date().getDay()]}`;heroH=`Dia de ${ta.a.nome.split(",")[0].split(" e ")[0]}`;
+  heroP=ta.a.materias;heroBtn=`<button class="btn btn-primary" style="--c:${ta.a.cor}" data-go="area:${ta.a.id}">Abrir aula de hoje →</button>`;}
+ else if(ta.tipo==="sab"){heroTag="Hoje é Sábado";heroH="Dia de testar o que aprendeu";heroP="Faça o simulado da semana e treine sua redação com correção por IA.";
+  heroBtn=`<button class="btn btn-primary" style="--c:${SIM.cor}" data-go="sim">Fazer simulado →</button> <button class="btn" data-go="redsim">Treinar redação</button>`;}
+ else{heroTag="Hoje é Domingo";heroH="Revisão livre 🧘";heroP="Sem matéria nova hoje. Escolha qualquer área abaixo para revisar no seu ritmo.";heroBtn="";}
+ const cards=AREAS.concat([SIM,REDSIM,PROF,CALC]).map(a=>{
+  const isToday=a.dia===new Date().getDay();const r=read[todayKey]&&read[todayKey][a.id];
+  const go=a.id==="sim"?"sim":a.id==="redsim"?"redsim":a.id==="prof"?"prof":a.id==="calc"?"calc":"area:"+a.id;
+  const dayLabel=(a.dia!=null)?DIAS[a.dia]:"Livre";
+  return `<button class="card${isToday?" today":""}" style="--c:${a.cor}" data-go="${go}">
+   ${isToday?`<span class="badge-today">HOJE</span>`:""}
+   <div class="c-top"><div class="c-ic">${a.icon}</div><div class="c-day">${dayLabel}</div></div>
+   <h3>${esc(a.titulo||a.nome)}</h3><div class="subs">${esc(a.materias)}</div>
+   ${r?`<div class="chk">✓ estudado hoje</div>`:""}</button>`;}).join("");
+ app.innerHTML=`<div class="view">
+  ${aiWarnHTML()}
+  <div class="hero"><div class="h-tag">${heroTag}</div><h2>${esc(heroH)}</h2><p>${esc(heroP)}</p>${heroBtn}</div>
+  ${storageOK?"":`<div class="notice">⚠️ O salvamento automático está indisponível nesta sessão — seu progresso vale só até fechar a aba.</div>`}
+  <div class="grid">${cards}</div></div>`;
+ bindGo();
+}
+function bindGo(){document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>route(b.getAttribute("data-go"))));}
+
+/* ROUTER */
+function route(r){window.scrollTo(0,0);
+ if(r==="home")return renderHome();
+ if(r==="sim")return renderSimulado();
+ if(r==="redsim")return renderEssay();
+ if(r==="prof")return renderProf();
+ if(r==="calc")return renderCalc();
+ if(r==="share")return renderShare();
+ if(r.startsWith("area:"))return renderArea(r.slice(5));
+ renderHome();}
+function backBtn(){return `<button class="back" data-go="home">← Início</button>`;}
+
+/* ===== AULA — render ===== */
+function pointsHTML(arr){if(!Array.isArray(arr)||!arr.length)return "";
+ return `<div class="sec-t">🎯 Pontos-chave</div><ul class="points">${arr.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`;}
+function boxHTML(title,content){return `<div class="sec-t">${title}</div><div class="box">${esc(content)}</div>`;}
+function questionHTML(q,num){if(!q||!q.alternativas)return "";
+ const alts=["A","B","C","D","E"].filter(k=>q.alternativas[k]!=null).map(k=>
+  `<button class="alt" data-k="${k}"><span class="l">${k}</span><span class="alt-txt">${esc(q.alternativas[k])}</span></button>`).join("");
+ return `<div class="pq" data-correct="${esc(q.correta||"")}">${num?`<div class="q-num">Questão ${num}</div>`:""}
+  <div class="qe">${esc(q.enunciado||"")}</div><div class="alts">${alts}</div>
+  <div class="exp"><b>Gabarito: <span class="gab">${esc(q.correta||"")}</span>.</b> ${esc(q.explicacao||"")}</div></div>`;}
+function questionsHTML(arr){if(!Array.isArray(arr)||!arr.length)return "";
+ return `<div class="sec-t">✏️ Questões práticas</div>`+arr.map((q,i)=>questionHTML(q,i+1)).join("");}
+function bindQuestions(scope){scope.querySelectorAll(".pq").forEach(pq=>{const correct=pq.getAttribute("data-correct");
+ pq.querySelectorAll(".alt").forEach(al=>al.addEventListener("click",function(){
+  if(pq.querySelector(".alt.locked"))return;
+  pq.querySelectorAll(".alt").forEach(x=>{x.classList.add("locked");if(x.getAttribute("data-k")===correct){x.classList.add("correct");x.insertAdjacentHTML("beforeend",`<span class="alt-tag ok">✓ Resposta correta</span>`);}});
+  if(this.getAttribute("data-k")!==correct){this.classList.add("wrong");this.insertAdjacentHTML("beforeend",`<span class="alt-tag bad">Sua resposta</span>`);}
+  pq.querySelector(".exp").classList.add("show");}));});}
+function subtopicsHTML(arr){if(!Array.isArray(arr)||!arr.length)return "";
+ return arr.map(s=>{const svg=bumpSVG(safeSVG(s.svg||""));const ill=s.esquema?esquemaHTML(s.esquema):(svg?`<div class="diagram">${svg}</div>`:"");
+  const v=(s.visual&&validViz(s.visual))?s.visual:null;const dia=v?`<div class="viz-label">📊 Diagrama explicativo</div>${explainerHTML(v)}`:"";
+  return `<div class="subtopic"><h4 class="sub-title">${esc(s.titulo||"")}</h4><div class="sub-content">${s.conteudo?paragraphsHTML(s.conteudo):""}${ill}${dia}</div></div>`;}).join("");}
+function lessonBody(L,ts,topico,area){const svg=bumpSVG(safeSVG(L.svg||""));
+ let qs=(L.questoes&&L.questoes.length)?L.questoes:(L.questao?[L.questao]:[]);
+ return `<h3 class="l-title">${esc(L.titulo||"")}</h3><div class="gen-date">📅 Gerado em ${fmtTs(ts)}</div>
+  ${capaHTML(L,area&&area.id,ts)}
+  <div class="lead">${esc(L.introducao||"")}</div>
+  ${L.esquema?esquemaHTML(L.esquema):(svg?`<div class="diagram">${svg}</div>`:"")}
+  ${subtopicsHTML(L.subtopicos)}
+  ${pointsHTML(L.pontos_chave)}
+  ${L.como_cai_enem?boxHTML("📝 Como cai no ENEM",L.como_cai_enem):""}
+  ${L.visual?`<div class="sec-t">📊 Entenda visualmente</div>${explainerHTML(L.visual)}`:""}
+  ${L.aula?`<div class="sec-t">👩‍🏫 Aula da professora</div>${teacherHTML(L.aula)}`:""}
+  ${questionsHTML(qs)}
+  ${(L.fontes||L.fontesReais)?`<div class="sec-t">📚 Fontes para conferir</div>${sourcesHTML(area,topico||L.titulo,L.fontes,L.fontesReais)}`:""}`;}
+function accItemHTML(e,area,open){return `<div class="acc-item${open?" open":""}" style="--c:${area.cor}">
+  <button class="acc-head"><span class="acc-ic">${area.icon}</span><span class="acc-title">${esc(e.topico)}</span>
+   <span class="acc-date">📅 ${fmtTs(e.ts)}</span><span class="chev">▾</span></button>
+  <div class="acc-body"><div class="lesson">${lessonBody(e.lesson,e.ts,e.topico,area)}</div></div></div>`;}
+
+/* ----- explicação visual: a IA manda dados estruturados, o app desenha ----- */
+function fmtNum(n){if(!isFinite(n))return "";const a=Math.abs(n);if(a!==0&&(a<0.01||a>=10000))return n.toExponential(1);return (Math.round(n*100)/100).toString();}
+function vizGraphSVG(g){let pts=(g.pontos||[]).map(p=>[Number(p&&p[0]),Number(p&&p[1])]).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+ if(pts.length<2)return `<div class="viz-txt">Gráfico indisponível.</div>`;
+ const W=420,H=260,m={l:42,r:14,t:14,b:34};
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ let xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
+ if(xmin===xmax){xmin-=1;xmax+=1;}if(ymin===ymax){ymin-=1;ymax+=1;}
+ const yp=(ymax-ymin)*0.08;ymin-=yp;ymax+=yp;
+ const px=x=>m.l+(x-xmin)/(xmax-xmin)*(W-m.l-m.r);
+ const py=y=>H-m.b-(y-ymin)/(ymax-ymin)*(H-m.t-m.b);
+ let grid="",ticks="";
+ for(let i=0;i<=4;i++){const gx=m.l+i/4*(W-m.l-m.r);grid+=`<line x1="${gx.toFixed(1)}" y1="${m.t}" x2="${gx.toFixed(1)}" y2="${H-m.b}" class="vg-grid"/>`;
+  ticks+=`<text x="${gx.toFixed(1)}" y="${H-m.b+16}" class="vg-tick" text-anchor="middle">${esc(fmtNum(xmin+(xmax-xmin)*i/4))}</text>`;}
+ for(let i=0;i<=4;i++){const gy=H-m.b-i/4*(H-m.t-m.b);grid+=`<line x1="${m.l}" y1="${gy.toFixed(1)}" x2="${W-m.r}" y2="${gy.toFixed(1)}" class="vg-grid"/>`;
+  ticks+=`<text x="${m.l-6}" y="${(gy+4).toFixed(1)}" class="vg-tick" text-anchor="end">${esc(fmtNum(ymin+(ymax-ymin)*i/4))}</text>`;}
+ const axes=`<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H-m.b}" class="vg-axis"/><line x1="${m.l}" y1="${H-m.b}" x2="${W-m.r}" y2="${H-m.b}" class="vg-axis"/>`;
+ const poly=pts.map(p=>`${px(p[0]).toFixed(1)},${py(p[1]).toFixed(1)}`).join(" ");
+ const dots=pts.map(p=>`<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="3" class="vg-dot"/>`).join("");
+ const cy=(m.t+H-m.b)/2;
+ const labx=g.xlabel?`<text x="${((m.l+W-m.r)/2).toFixed(1)}" y="${H-3}" class="vg-lab" text-anchor="middle">${esc(g.xlabel)}</text>`:"";
+ const laby=g.ylabel?`<text x="11" y="${cy.toFixed(1)}" class="vg-lab" text-anchor="middle" transform="rotate(-90 11 ${cy.toFixed(1)})">${esc(g.ylabel)}</text>`:"";
+ return `<svg viewBox="0 0 ${W} ${H}" class="vg" xmlns="http://www.w3.org/2000/svg">${grid}${axes}<polyline points="${poly}" class="vg-line"/>${dots}${ticks}${labx}${laby}</svg>`;}
+function explainerHTML(v){if(!v||!v.tipo)return "";
+ const head=v.titulo?`<div class="viz-h">${esc(v.titulo)}</div>`:"";
+ const intro=v.intro?`<div class="viz-intro">${esc(v.intro)}</div>`:"";
+ let body="";
+ if(v.tipo==="passos"){body=`<div class="viz-steps">`+(v.passos||[]).slice(0,6).map((p,i)=>
+   `<div class="viz-step"><div class="viz-n">${i+1}</div><div class="viz-sc"><div class="viz-st">${esc(p.titulo||"")}</div>${p.expr?`<div class="viz-expr">${esc(p.expr)}</div>`:""}${p.texto?`<div class="viz-txt">${esc(p.texto)}</div>`:""}</div></div>`).join("")+`</div>`;}
+ else if(v.tipo==="anatomia"){body=`<div class="viz-anat"><div class="viz-formula">${esc(v.expr||"")}</div><div class="viz-parts">`+(v.partes||[]).slice(0,8).map(p=>
+   `<div class="viz-part"><span class="viz-sym">${esc(p.simbolo||"?")}</span><span class="viz-pn"><b>${esc(p.nome||"")}</b>${p.detalhe?" — "+esc(p.detalhe):""}</span></div>`).join("")+`</div></div>`;}
+ else if(v.tipo==="fluxo"){const e=(v.etapas||[]).slice(0,8);body=`<div class="viz-flow">`+e.map((s,i)=>
+   `<div class="viz-fb"><div class="viz-ft">${esc(s.titulo||"")}</div>${s.texto?`<div class="viz-txt">${esc(s.texto)}</div>`:""}</div>${i<e.length-1?`<div class="viz-arrow">↓</div>`:""}`).join("")+`</div>`;}
+ else if(v.tipo==="comparacao"){const cols=(v.colunas||[]).slice(0,3);body=`<div class="viz-cmp" style="grid-template-columns:repeat(${cols.length||1},minmax(0,1fr))">`+cols.map(c=>
+   `<div class="viz-col"><div class="viz-colh">${esc(c.titulo||"")}</div><ul>${(c.itens||[]).slice(0,6).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")+`</div>`;}
+ else if(v.tipo==="grafico"){body=`<div class="viz-graph">${vizGraphSVG(v)}</div>${v.legenda?`<div class="viz-cap">${esc(v.legenda)}</div>`:""}`;}
+ else return "";
+ return `<div class="viz">${head}${intro}${body}</div>`;}
+function teacherHTML(t){if(!t||!Array.isArray(t.paineis)||!t.paineis.length)return "";
+ const intro=t.intro?`<div class="viz-intro">${esc(t.intro)}</div>`:"";
+ const panels=t.paineis.slice(0,6).map((p,i)=>`<div class="tp"><div class="tp-board"><div class="tp-n">${i+1}</div>${p.destaque?`<div class="tp-destaque">${esc(p.destaque)}</div>`:`<div class="tp-ic">📝</div>`}</div><div class="tp-talk"><div class="tp-title">${esc(p.titulo||"")}</div><div class="tp-fala"><span class="tp-prof">👩‍🏫</span>${esc(p.fala||"")}</div></div></div>`).join("");
+ return `<div class="teacher">${intro}<div class="tp-list">${panels}</div></div>`;}
+/* O app monta o esquema a partir dos dados da IA — os rótulos nunca se sobrepõem (layout em grade). */
+function esquemaHTML(d){if(!d)return "";
+ const centro=d.centro?String(d.centro):"";
+ const itens=Array.isArray(d.itens)?d.itens.slice(0,8):[];
+ if(!centro&&!itens.length)return "";
+ const cards=itens.map(it=>{const ic=(it&&it.icone)?String(it.icone):"•";const rot=(it&&it.rotulo)?String(it.rotulo):"";const ds=(it&&it.desc)?String(it.desc):"";
+  if(!rot&&!ds)return "";
+  return `<div class="esq-item"><div class="esq-ic">${esc(ic)}</div><div class="esq-tx"><div class="esq-rot">${esc(rot)}</div>${ds?`<div class="esq-desc">${esc(ds)}</div>`:""}</div></div>`;}).join("");
+ return `<div class="esquema">${centro?`<div class="esq-centro">${esc(centro)}</div>`:""}${cards?`<div class="esq-grid">${cards}</div>`:""}${d.legenda?`<div class="viz-cap">${esc(d.legenda)}</div>`:""}</div>`;}
+function sourcesHTML(area,topico,fontes,reais){
+ const tema=String(topico||"");
+ const areaNome=(area&&area.nome)?area.nome:(typeof area==="string"?area:"");
+ const gsearch=q=>"https://www.google.com/search?q="+encodeURIComponent(q);
+ const warn=`<div class="src-warn">⚠️ O conteúdo desta aula é <b>gerado por IA</b> (base: Matriz de Referência do ENEM/INEP) e pode conter imprecisões. Use as fontes abaixo para <b>conferir</b> — confira sempre antes de tomar como verdade.</div>`;
+ const searchBtn=`<a class="btn btn-mini src-search" href="${esc(gsearch((tema+" "+areaNome.split(",")[0]).trim()))}" target="_blank" rel="noopener noreferrer">🌐 Pesquisar o tema na web</a>`;
+ let body="";
+ if(Array.isArray(reais)&&reais.length){
+  const items=reais.slice(0,6).map(s=>{const url=String(s.url||"");let dom="";try{dom=new URL(url).hostname.replace(/^www\./,"");}catch(e){dom="";}
+   return `<li><a class="src-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(s.title||url)}</a>${dom?`<span class="src-dom">${esc(dom)}</span>`:""}${s.snippet?`<div class="src-det">${esc(s.snippet)}</div>`:""}</li>`;}).join("");
+  body=`<div class="src-fonte">🌐 Fontes reais da web (via Exa) — clique para abrir e conferir</div><ul class="src-list">${items}</ul>`;
+ }else if(Array.isArray(fontes)&&fontes.length){
+  const items=fontes.slice(0,6).map(f=>{const nome=(f&&f.nome)?String(f.nome):"";const tipo=(f&&f.tipo)?String(f.tipo):"";const det=(f&&f.detalhe)?String(f.detalhe):"";
+   return `<li><b>${esc(nome)}</b>${tipo?`<span class="src-tipo">${esc(tipo)}</span>`:""}${det?`<div class="src-det">${esc(det)}</div>`:""}<a class="src-link" href="${esc(gsearch((nome+" "+tema).trim()))}" target="_blank" rel="noopener noreferrer">🔎 procurar esta fonte</a></li>`;}).join("");
+  body=`<div class="src-fonte">📒 Referências recomendadas para conferir</div><ul class="src-list">${items}</ul>`;
+ }else{return `<div class="sources">${warn}${searchBtn}</div>`;}
+ return `<div class="sources">${warn}${body}${searchBtn}</div>`;}
+/* Busca fontes reais via conector Exa (web_search_exa) dentro do artefato Cowork. */
+async function buscarFontesExa(topico,area){
+ if(!(window.cowork&&typeof window.cowork.callMcpTool==="function"))return null;
+ const an=(area&&area.nome)?area.nome.split(",")[0]:"";
+ const q=`página educacional confiável explicando "${topico}" (${an}) para estudantes do ENEM`;
+ let r;try{r=await window.cowork.callMcpTool("mcp__873fd1b6-b0a3-41f6-9fd5-0513b9f1d927__web_search_exa",{query:q,numResults:5});}catch(e){return null;}
+ if(!r||r.isError)return null;
+ return parseExa(r);}
+function parseExa(r){let results=[];
+ try{const sc=r&&r.structuredContent;if(sc){const arr=Array.isArray(sc)?sc:(Array.isArray(sc.results)?sc.results:(Array.isArray(sc.data)?sc.data:null));
+  if(arr)results=arr.map(x=>({title:(x&&(x.title||x.name))||"",url:(x&&(x.url||x.link))||"",snippet:(x&&((x.highlights&&x.highlights[0])||x.snippet||x.text))||""})).filter(x=>x.url);}}catch(e){}
+ if(!results.length){let text="";
+  try{if(r&&Array.isArray(r.content))text=r.content.filter(b=>b&&typeof b.text==="string").map(b=>b.text).join("\n");else if(r&&typeof r.content==="string")text=r.content;else if(typeof r==="string")text=r;}catch(e){}
+  if(text){const re=/Title:\s*(.+?)\s*\r?\nURL:\s*(\S+)/gi;let m;while((m=re.exec(text))){const title=m[1].trim();const url=m[2].trim();if(/^https?:\/\//i.test(url))results.push({title,url,snippet:""});}}}
+ return results.slice(0,6);}
+
+/* ===== CAPA PREMIUM (Higgsfield AI) =====
+   Gera uma imagem de capa real para a aula via conector MCP da Higgsfield.
+   Opcional (usa créditos da conta Higgsfield): só roda quando o aluno clica no botão.
+   Antes de gastar: testa se o ambiente exibe imagens externas usando uma imagem JÁ paga (grátis)
+   e confere o saldo. Salva apenas a URL na aula (leve; se a URL expirar, a capa some sozinha). */
+const HG={
+ img:"mcp__3576f51f-586f-472a-9449-dd99f4562c88__generate_image",
+ job:"mcp__3576f51f-586f-472a-9449-dd99f4562c88__job_display",
+ bal:"mcp__3576f51f-586f-472a-9449-dd99f4562c88__balance",
+ probeUrl:"https://d8j0ntlcm91z4.cloudfront.net/user_3GBKDe9umv7pVYCBvIEyG6AgSma/hf_20260707_161948_66a63c4c-b06c-439a-8501-0efcc8e7c36c_min.webp",
+ btnLabel:"✨ Capa premium (~2 créditos Higgsfield)"};
+function hgDisponivel(){return !!(window.cowork&&typeof window.cowork.callMcpTool==="function");}
+async function hgCall(name,args){const r=await window.cowork.callMcpTool(name,args||{});
+ if(!r)throw new Error("Sem resposta do conector.");
+ if(r.isError)throw new Error((extractText(r)||"Falha no conector Higgsfield.").slice(0,200));
+ if(r.structuredContent&&typeof r.structuredContent==="object")return r.structuredContent;
+ const t=extractText(r);if(t){try{return JSON.parse(t);}catch(e){}}
+ return null;}
+let _hgProbe=null;
+function hgProbeImg(){if(_hgProbe!==null)return Promise.resolve(_hgProbe);
+ return new Promise(res=>{const done=v=>{if(_hgProbe===null)_hgProbe=v;res(_hgProbe);};
+  const im=new Image();const t=setTimeout(()=>done(false),9000);
+  im.onload=()=>{clearTimeout(t);done(true);};im.onerror=()=>{clearTimeout(t);done(false);};
+  im.src=HG.probeUrl;});}
+async function hgGerarCapa(area,topico){
+ const prompt=`Ilustração educacional vibrante e moderna para capa de aula do ENEM sobre "${topico}" (área: ${area.nome}). Elementos visuais do tema estilizados, flat design limpo e colorido, fundo em gradiente suave, SEM nenhum texto ou letra.`;
+ const sub=await hgCall(HG.img,{params:{model:"nano_banana_pro",prompt:prompt,aspect_ratio:"16:9"}});
+ const job=sub&&Array.isArray(sub.results)&&sub.results[0];
+ if(!job||!job.id)throw new Error("Não consegui enviar a geração.");
+ for(let i=0;i<40;i++){await sleep(3000);
+  let st=null;try{st=await hgCall(HG.job,{id:job.id});}catch(e){}
+  const r=st&&Array.isArray(st.results)&&st.results[0];
+  if(r&&r.status==="completed"){const u=r.results&&(r.results.minUrl||r.results.rawUrl);
+   if(u)return u;throw new Error("Geração concluída, mas sem imagem no resultado.");}
+  if(r&&/failed|error|cancel/i.test(String(r.status)))throw new Error("A geração falhou no Higgsfield.");}
+ throw new Error("Tempo esgotado aguardando a imagem.");}
+function capaHTML(L,areaId,ts){
+ if(L&&L.capaUrl)return `<div class="capa-prem"><img src="${esc(L.capaUrl)}" alt="Capa da aula" loading="lazy" onerror="this.closest('.capa-prem').style.display='none'"><div class="capa-cap">✨ Capa gerada por Higgsfield AI</div></div>`;
+ if(hgDisponivel()&&areaId&&ts)return `<div class="capa-slot"><button class="btn capa-btn" data-area="${areaId}" data-ts="${ts}">${HG.btnLabel}</button><span class="capa-note"></span></div>`;
+ return "";}
+document.addEventListener("click",async ev=>{
+ const b=ev.target&&ev.target.closest?ev.target.closest(".capa-btn"):null;if(!b||b.disabled)return;
+ const areaId=b.getAttribute("data-area"),ts=Number(b.getAttribute("data-ts"));
+ const area=findArea(areaId);const slot=b.parentElement;const note=slot?slot.querySelector(".capa-note"):null;
+ const fail=m=>{b.disabled=false;b.textContent=HG.btnLabel;if(note)note.textContent=m;logDiag("capa: "+m);};
+ if(!area||!slot)return;
+ b.disabled=true;b.textContent="⏳ Verificando…";if(note)note.textContent="";
+ try{
+  if(!(await hgProbeImg()))return fail("Este ambiente bloqueou a exibição de imagens externas — a capa premium não funcionaria aqui. Nenhum crédito foi gasto.");
+  let bal=null;try{bal=await hgCall(HG.bal);}catch(e){}
+  if(bal&&typeof bal.credits==="number"&&bal.credits<2)return fail("Créditos Higgsfield insuficientes ("+bal.credits+"). Recarregue em higgsfield.ai — nada foi gasto.");
+  const h=await getHist(areaId);const e=h.find(x=>Number(x.ts)===ts);
+  if(!e||!e.lesson)return fail("Aula não encontrada no histórico.");
+  b.textContent="🎨 Gerando capa… (até ~1 min)";
+  const url=await hgGerarCapa(area,e.topico);
+  e.lesson.capaUrl=url;await saveHist(areaId,h);
+  slot.outerHTML=capaHTML(e.lesson);
+ }catch(err){fail(String(err&&err.message||err));}
+});
+
+async function renderArea(id){const a=findArea(id);if(!a)return renderHome();
+ const off=(await Store.getJSON("off")||{})[id]||0;const idx=topicIndex(a,off);const topico=a.topicos[idx];
+ const hist=await getHist(id);
+ const accHTML=hist.length?hist.map(e=>accItemHTML(e,a,e.topico===topico)).join(""):
+  `<div class="notice">Nenhuma aula gerada ainda. Clique em "Gerar aula" acima — o conteúdo fica salvo aqui no histórico e não some.</div>`;
+ app.innerHTML=`<div class="view">${backBtn()}
+  ${aiWarnHTML()}
+  <div class="ahead" style="--c:${a.cor}"><div class="ic">${a.icon}</div><h2>${esc(a.nome)}</h2><p>${esc(a.materias)}</p></div>
+  <div class="btn-row">
+   <button class="btn" style="--c:${a.cor}" id="novoTema">🔀 Novo tema</button>
+   <button class="btn" id="marcarLido">✓ Marcar como estudado</button>
+  </div>
+  <div id="curBox"></div>
+  <div class="sec-t" style="margin:22px 0 12px">📚 Histórico de estudos${hist.length?` (${hist.length})`:""}</div>
+  <div class="acc" id="accBox">${accHTML}</div></div>`;
+ bindGo();
+ $("#novoTema").addEventListener("click",async()=>{const o=await Store.getJSON("off")||{};o[id]=(o[id]||0)+1;await Store.setJSON("off",o);renderArea(id);});
+ $("#marcarLido").addEventListener("click",async function(){await setReadToday(id);await markStudied();this.textContent="✓ Estudado!";this.disabled=true;});
+ $("#accBox").querySelectorAll(".acc-head").forEach(h=>h.addEventListener("click",()=>h.parentElement.classList.toggle("open")));
+ bindQuestions($("#accBox"));
+ renderCurBox(a,topico);
+}
+async function renderCurBox(area,topico,known){const box=$("#curBox");if(!box)return;
+ let exists=known;if(exists===undefined){const h=await getHist(area.id);exists=h.some(e=>e.topico===topico);}
+ if(exists){box.innerHTML=`<div class="cur-box" style="--c:${area.cor}"><span>✓ Você já estudou <b>${esc(topico)}</b>. Veja no histórico abaixo.</span><button class="btn" id="regenBtn">↻ Gerar de novo</button></div>`;
+  {const rb=box.querySelector("#regenBtn");let armed=false;rb.addEventListener("click",()=>{if(!armed){armed=true;rb.textContent="↻ Confirmar (substitui o salvo)";setTimeout(()=>{if(rb){armed=false;rb.textContent="↻ Gerar de novo";}},4000);return;}gerarAula(area,topico);});}}
+ else{box.innerHTML=`<div class="cur-box" style="--c:${area.cor}"><span>📌 Tema de hoje: <b>${esc(topico)}</b></span><button class="btn btn-primary" style="--c:${area.cor}" id="genBtn">⚡ Gerar aula</button></div>`;
+  box.querySelector("#genBtn").addEventListener("click",()=>gerarAula(area,topico));}
+}
+
+/* ===== ETAPAS DE GERAÇÃO ===== */
+function parseLabeled(txt){const res={titulo:"",introducao:"",subtopicos:[],pontos_chave:[],como_cai_enem:""};
+ if(!txt)return res;const re=/^[\s>*#\-]*(TITULO|INTRO|SUB|PONTO|COMOCAI)\s*:\s*(.*)$/i;let cur=null;
+ const add=(lab,val)=>{val=(val||"").trim();if(!val)return;
+  if(lab==="TITULO")res.titulo=res.titulo||val;
+  else if(lab==="INTRO")res.introducao=res.introducao?res.introducao+" "+val:val;
+  else if(lab==="SUB"){if(res.subtopicos.length<6)res.subtopicos.push({titulo:val});}
+  else if(lab==="PONTO"){if(res.pontos_chave.length<8)res.pontos_chave.push(val);}
+  else if(lab==="COMOCAI")res.como_cai_enem=res.como_cai_enem?res.como_cai_enem+" "+val:val;};
+ txt.split(/\r?\n/).forEach(ln=>{const m=ln.match(re);
+  if(m){cur=m[1].toUpperCase();add(cur,m[2]);}
+  else if(ln.trim()&&(cur==="INTRO"||cur==="COMOCAI"))add(cur,ln);});
+ return res;}
+async function stepOutline(area,topico){
+ const sys="Você é um professor especialista do ENEM, didático e aprofundado, com amplo conhecimento do conteúdo programático e do estilo da prova.";
+ const usr=`Planeje uma aula APROFUNDADA e bem estruturada para um estudante do ENEM sobre: "${topico}" (área: ${area.nome}). Em português do Brasil, organizada em tópicos com subtítulos do básico ao avançado.
+Responda EXATAMENTE neste formato de texto puro, sem markdown e sem JSON, uma informação por linha, com estas etiquetas:
+TITULO: o título da aula
+INTRO: 3 a 4 frases apresentando o tema
+SUB: subtítulo 1
+SUB: subtítulo 2
+SUB: subtítulo 3
+SUB: subtítulo 4
+SUB: subtítulo 5
+PONTO: ponto-chave 1
+PONTO: ponto-chave 2
+PONTO: ponto-chave 3
+PONTO: ponto-chave 4
+PONTO: ponto-chave 5
+COMOCAI: parágrafo sobre como o tema cai no ENEM`;
+ for(let i=0;i<2;i++){
+  let txt="";try{txt=await callClaude(usr,{system:sys});}catch(e){txt="";}
+  const p=parseLabeled(txt);
+  if(p.subtopicos.length){if(!p.titulo)p.titulo=topico;p.subtopicos=p.subtopicos.slice(0,5);return p;}}
+ return {titulo:topico,introducao:"Veja abaixo a aula sobre "+topico+", organizada em tópicos.",
+  subtopicos:[{titulo:"Conceitos fundamentais"},{titulo:"Aprofundamento do tema"},{titulo:"Exemplos e aplicações"},{titulo:"Detalhes que caem no ENEM"}],
+  pontos_chave:[],como_cai_enem:""};}
+async function stepSubtopic(area,topico,subtitulo,todos){
+ const sys="Você é um professor especialista do ENEM, didático e MUITO aprofundado. Escreva com profundidade, clareza e detalhes, como uma apostila completa.";
+ const usr=`Aula sobre "${topico}" (${area.nome}). Desenvolva de forma DETALHADA, APROFUNDADA e bem escrita APENAS o tópico: "${subtitulo}".
+Os tópicos da aula são: ${todos.join("; ")}. Não repita o conteúdo dos outros tópicos.
+Escreva de 4 a 6 parágrafos densos, com definições precisas, explicações passo a passo, relações, causas e consequências e detalhes que caem no ENEM. Em português do Brasil. Aprofunde de verdade, não resuma.
+Responda APENAS com o texto da explicação, em parágrafos (sem JSON, sem markdown, sem títulos). Separe os parágrafos com uma linha em branco.`;
+ const txt=await callClaude(usr,{system:sys});
+ const clean=(txt||"").replace(/```/g,"").trim();
+ if(!clean||clean.length<40)throw new Error("resposta vazia ou muito curta");
+ return clean;}
+async function stepSVG(area,topico){
+ const sys="Você cria pequenas ilustrações e diagramas didáticos em SVG, limpos e memoráveis.";
+ const usr=`Crie uma ilustração PEQUENA e simples em SVG que ajude na imersão e memorização visual do tema "${topico}" (${area.nome}).
+Responda APENAS com o código SVG (comece com <svg e termine com </svg>), sem markdown, sem texto e sem <script>.
+Use um viewBox LARGO (ex.: 460x280), fundo transparente, cores ESCURAS e o tom ${area.cor} como destaque, poucos elementos e fontes de 14 a 20. IMPORTANTE: deixe espaço entre os textos para que NENHUM se sobreponha. No máximo ~1800 caracteres.`;
+ const txt=await callClaude(usr,{system:sys});return extractSVG(txt);}
+async function stepQuestionsBatch(area,topico){
+ const sys="Você elabora questões fiéis ao estilo do ENEM.";
+ const usr=`Crie 3 questões de múltipla escolha no estilo ENEM (A a E, uma correta) sobre "${topico}" (${area.nome}), de níveis variados. Em português do Brasil. Enunciados concisos.
+Responda APENAS com JSON válido: {"questoes":[{"enunciado":"...","alternativas":{"A":"...","B":"...","C":"...","D":"...","E":"..."},"correta":"A","explicacao":"..."}]}`;
+ const txt=await callClaude(usr,{system:sys});const d=extractJSON(txt);
+ let qs=(d&&Array.isArray(d.questoes))?d.questoes:[];return qs.filter(q=>q&&q.alternativas&&q.correta);}
+async function stepQuestionOne(area,topico,existentes){
+ const temas=(existentes||[]).map(q=>(q.enunciado||"").slice(0,40)).join(" | ");
+ const sys="Você elabora questões fiéis ao estilo do ENEM.";
+ const usr=`Crie 1 questão de múltipla escolha no estilo ENEM (A a E, uma correta) sobre "${topico}" (${area.nome}), DIFERENTE destas já criadas: ${temas||"(nenhuma)"}. Em português do Brasil.
+Responda APENAS com JSON válido: {"enunciado":"...","alternativas":{"A":"...","B":"...","C":"...","D":"...","E":"..."},"correta":"A","explicacao":"..."}`;
+ const txt=await callClaude(usr,{system:sys});const d=extractJSON(txt);
+ return (d&&d.alternativas&&d.correta)?d:null;}
+function validViz(d){if(!d||typeof d!=="object"||!d.tipo)return null;const t=d.tipo;
+ if(t==="passos"&&Array.isArray(d.passos)&&d.passos.length)return d;
+ if(t==="anatomia"&&d.expr&&Array.isArray(d.partes)&&d.partes.length)return d;
+ if(t==="fluxo"&&Array.isArray(d.etapas)&&d.etapas.length)return d;
+ if(t==="comparacao"&&Array.isArray(d.colunas)&&d.colunas.length>=2)return d;
+ if(t==="grafico"&&Array.isArray(d.pontos)&&d.pontos.length>=2)return d;
+ return null;}
+async function stepVisual(area,topico,lesson){
+ const sys="Você é um professor do ENEM que transforma o ponto mais difícil de um conteúdo em uma explicação VISUAL e clara. Você escolhe o melhor formato e responde só com dados estruturados em JSON — você nunca desenha nada, o aplicativo desenha a partir dos seus dados.";
+ const ctx=(lesson&&lesson.introducao)?` Resumo: ${String(lesson.introducao).slice(0,260)}`:"";
+ const usr=`Tema: "${topico}" (área: ${area.nome}).${ctx}
+Crie UMA explicação visual do ponto mais difícil ou quantitativo deste tema, escolhendo o formato que MAIS ajuda a entender ESTE conteúdo:
+- "passos": um exemplo/raciocínio resolvido em etapas (cálculos, procedimentos).
+- "anatomia": destrinchar uma fórmula/expressão, rotulando cada parte (fórmulas).
+- "fluxo": um processo/ciclo em etapas encadeadas (biologia, química, causas e consequências).
+- "comparacao": comparar 2 ou 3 conceitos lado a lado (humanas, linguagens, diferenças).
+- "grafico": um gráfico de função ou de dados (funções, cinemática, decaimento).
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON, com "tipo" e SÓ os campos do formato escolhido. Seja conciso e correto. Modelos:
+{"tipo":"passos","titulo":"...","intro":"1 frase","passos":[{"titulo":"...","expr":"fórmula/cálculo (opcional)","texto":"..."}]} — 3 a 5 passos
+{"tipo":"anatomia","titulo":"...","intro":"1 frase","expr":"a fórmula, ex.: Δv = a·Δt","partes":[{"simbolo":"a","nome":"aceleração","detalhe":"em m/s²"}]} — 3 a 6 partes
+{"tipo":"fluxo","titulo":"...","intro":"1 frase","etapas":[{"titulo":"...","texto":"..."}]} — 3 a 6 etapas
+{"tipo":"comparacao","titulo":"...","intro":"1 frase","colunas":[{"titulo":"A","itens":["...","..."]},{"titulo":"B","itens":["...","..."]}]} — 2 a 3 colunas, 2 a 4 itens
+{"tipo":"grafico","titulo":"...","intro":"1 frase","xlabel":"t (s)","ylabel":"v (m/s)","pontos":[[0,0],[1,2],[2,4]],"legenda":"o que o gráfico mostra"} — 4 a 9 pontos, valores numéricos reais`;
+ const txt=await callClaude(usr,{system:sys});return validViz(extractJSON(txt));}
+async function stepSubSVG(area,topico,subtitulo){
+ const sys="Você cria ilustrações didáticas em SVG, limpas, detalhadas e explicativas, com pequenos rótulos de texto.";
+ const usr=`Crie uma ilustração em SVG DETALHADA e EXPLICATIVA do conceito "${subtitulo}" dentro do tema "${topico}" (${area.nome}). Ela deve ajudar a visualizar e entender ESTE ponto específico, com rótulos de texto curtos.
+Responda APENAS com o código SVG (comece com <svg e termine com </svg>), sem markdown, sem texto fora do SVG e sem <script>.
+Use um viewBox LARGO (ex.: 480x300), fundo transparente e o tom ${area.cor} como cor de destaque. REGRAS DE LEGIBILIDADE: deixe ESPAÇO suficiente entre os elementos para que NENHUM texto se sobreponha; use rótulos CURTOS (no máximo 6) e fontes de 14 a 20 (proporcionais ao viewBox, NÃO gigantes). Se desenhar um gráfico, espalhe bem os rótulos do eixo. No máximo ~2800 caracteres.`;
+ const txt=await callClaude(usr,{system:sys});return extractSVG(txt);}
+async function stepSubVisual(area,topico,subtitulo){
+ const sys="Você é um professor do ENEM que transforma um ponto do conteúdo em um diagrama explicativo. Você escolhe o melhor formato e responde só com dados estruturados em JSON — o aplicativo desenha a partir dos seus dados.";
+ const usr=`Tema: "${topico}" (${area.nome}). Faça UM diagrama explicativo do ponto: "${subtitulo}".
+Escolha o formato que MAIS ajuda a entender ESTE ponto: "passos", "anatomia", "fluxo", "comparacao" ou "grafico".
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON, com "tipo" e SÓ os campos do formato escolhido. Modelos:
+{"tipo":"passos","titulo":"...","intro":"1 frase","passos":[{"titulo":"...","expr":"opcional","texto":"..."}]}
+{"tipo":"anatomia","titulo":"...","intro":"1 frase","expr":"a fórmula","partes":[{"simbolo":"x","nome":"...","detalhe":"..."}]}
+{"tipo":"fluxo","titulo":"...","intro":"1 frase","etapas":[{"titulo":"...","texto":"..."}]}
+{"tipo":"comparacao","titulo":"...","intro":"1 frase","colunas":[{"titulo":"...","itens":["..."]},{"titulo":"...","itens":["..."]}]}
+{"tipo":"grafico","titulo":"...","intro":"1 frase","xlabel":"...","ylabel":"...","pontos":[[0,0],[1,2]],"legenda":"..."}`;
+ const txt=await callClaude(usr,{system:sys});return validViz(extractJSON(txt));}
+async function stepTeacher(area,topico,lesson){
+ const sys="Você é uma professora do ENEM dando aula: explica o conteúdo em painéis curtos, em 1ª pessoa, de forma acolhedora, clara e didática, como se estivesse no quadro com a turma.";
+ const tops=((lesson&&lesson.subtopicos)||[]).map(s=>s&&s.titulo).filter(Boolean).join("; ");
+ const usr=`Tema: "${topico}" (área: ${area.nome}). Tópicos da aula: ${tops||"(visão geral)"}.
+Monte uma EXPLICAÇÃO EM PAINÉIS, como uma professora dando a aula passo a passo. De 4 a 6 painéis, em ordem didática.
+Para cada painel dê: "titulo" (curto), "destaque" (a palavra-chave, fórmula ou ideia central para escrever no quadro — curtíssimo) e "fala" (a explicação da professora em 1ª pessoa, 2 a 4 frases claras, com exemplo quando ajudar).
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON:
+{"intro":"1 frase de abertura da professora","paineis":[{"titulo":"...","destaque":"...","fala":"..."}]}`;
+ const txt=await callClaude(usr,{system:sys});const d=extractJSON(txt);
+ return (d&&Array.isArray(d.paineis)&&d.paineis.length)?d:null;}
+async function stepEsquema(area,topico,subtitulo){
+ const foco=subtitulo?`o ponto "${subtitulo}" de `:"";
+ const sys="Você cria esquemas visuais didáticos. Você NÃO desenha — você fornece os dados e o aplicativo monta o esquema com espaçamento garantido. Seja conciso e claro.";
+ const usr=`Monte um esquema visual de ${foco}"${topico}" (${area.nome}). Dê um conceito CENTRAL curto e de 3 a 6 itens relacionados; cada item com um emoji (icone), um rótulo curto e uma descrição de 1 frase.
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON:
+{"centro":"conceito central","itens":[{"icone":"🌿","rotulo":"...","desc":"..."}],"legenda":"1 frase opcional"}`;
+ const txt=await callClaude(usr,{system:sys});const d=extractJSON(txt);
+ return (d&&(d.centro||(Array.isArray(d.itens)&&d.itens.length)))?d:null;}
+async function stepSources(area,topico){
+ const sys="Você indica fontes confiáveis e reconhecidas para um estudante CONFERIR um tema do ENEM. Cite apenas referências reais e reconhecíveis (órgãos oficiais, áreas de livros didáticos, sites educacionais conhecidos, enciclopédias). NÃO invente URLs, números de página nem autores específicos dos quais não tenha certeza.";
+ const usr=`Tema: "${topico}" (área: ${area.nome}). Liste de 3 a 5 fontes confiáveis onde o estudante pode CONFERIR este conteúdo.
+Para cada fonte dê: "tipo" (ex.: Órgão oficial, Livro didático, Site educacional, Enciclopédia), "nome" (o nome reconhecível da fonte) e "detalhe" (o que procurar lá e por que é confiável).
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON:
+{"fontes":[{"tipo":"...","nome":"...","detalhe":"..."}]}`;
+ const txt=await callClaude(usr,{system:sys});const d=extractJSON(txt);
+ return (d&&Array.isArray(d.fontes)&&d.fontes.length)?d.fontes:null;}
+async function gerarQuestoes(area,topico,onProgress){
+ let qs=[];try{qs=await stepQuestionsBatch(area,topico);}catch(e){qs=[];}
+ if(onProgress)onProgress(Math.min(qs.length,3));
+ let guard=0;
+ while(qs.length<3&&guard<4){guard++;let one=null;try{one=await stepQuestionOne(area,topico,qs);}catch(e){one=null;}
+  if(one){qs.push(one);if(onProgress)onProgress(Math.min(qs.length,3));}else break;}
+ return qs.slice(0,3);}
+
+async function gerarAula(area,topico,cfg){cfg=cfg||{};
+ const accBox=(cfg&&cfg.accBox)||$("#accBox");if(!accBox)return;
+ const old=Array.from(accBox.querySelectorAll(".acc-item")).find(it=>{const t=it.querySelector(".acc-title");return t&&t.textContent===topico;});
+ if(old)old.remove();
+ const noticeEl=accBox.querySelector(".notice");if(noticeEl)noticeEl.remove();
+ const curBox=$("#curBox");if(curBox)curBox.innerHTML=`<div class="notice">⏳ Gerando a aula aprofundada sobre <b>${esc(topico)}</b>…</div>`;
+ const item=document.createElement("div");item.className="acc-item open";item.style.setProperty("--c",area.cor);
+ item.innerHTML=`<button class="acc-head"><span class="acc-ic">${area.icon}</span><span class="acc-title">${esc(topico)}</span><span class="acc-date">agora</span><span class="chev">▾</span></button><div class="acc-body"><div class="lesson"><div class="bodyWrap">${loadingHTML("Etapa 1 — montando a estrutura da aula…")}</div></div></div>`;
+ accBox.prepend(item);
+ item.querySelector(".acc-head").addEventListener("click",()=>item.classList.toggle("open"));
+ scrollToItem(item);
+ const wrap=item.querySelector(".bodyWrap");
+ let O;
+ try{O=await stepOutline(area,topico);}
+ catch(e){item.remove();if(curBox){curBox.innerHTML=errorHTML("Não consegui montar a estrutura da aula. "+e.message+".","rtgen");curBox.querySelector("#rtgen").addEventListener("click",()=>gerarAula(area,topico));}return;}
+ const ts=Date.now();
+ {const de=item.querySelector(".acc-date");if(de)de.textContent="📅 "+fmtTs(ts);}
+ const subs=(O.subtopicos||[]).map(s=>({titulo:(s&&s.titulo)||"",conteudo:"",svg:"",esquema:null,visual:null}));
+ const lesson={titulo:O.titulo,introducao:O.introducao,subtopicos:subs,pontos_chave:O.pontos_chave,como_cai_enem:O.como_cai_enem,svg:"",esquema:null,visual:null,aula:null,fontes:null,fontesReais:null,questoes:[]};
+ const total=subs.length+6;
+ let hist=await getHist(area.id);hist=hist.filter(e=>e.topico!==topico);
+ const entry={id:"l"+ts,topico,ts,lesson};hist.unshift(entry);await saveHist(area.id,hist);
+ const persist=async()=>{await saveHist(area.id,hist);};
+ const subsSkeleton=subs.map((s,i)=>`<div class="subtopic"><h4 class="sub-title">${esc(s.titulo)}</h4><div class="sub-content" data-sub="${i}"></div></div>`).join("");
+ wrap.innerHTML=`<div class="gen-steps" id="genSteps"><div class="gs-row"><span class="gs-label" id="gsLabel"></span><span class="gs-count" id="gsCount"></span></div><div class="prog"><i id="gsBar"></i></div></div>
+  <h3 class="l-title">${esc(lesson.titulo||"")}</h3><div class="gen-date">📅 Gerado em ${fmtTs(ts)}</div>
+  <div class="lead">${esc(lesson.introducao||"")}</div>
+  <div class="slot-img"></div>
+  ${subsSkeleton}
+  ${pointsHTML(lesson.pontos_chave)}
+  ${lesson.como_cai_enem?boxHTML("📝 Como cai no ENEM",lesson.como_cai_enem):""}
+  <div class="slot-visual"></div>
+  <div class="slot-teacher"></div>
+  <div class="slot-q"></div>
+  <div class="slot-src"></div>`;
+ await setReadToday(area.id);await markStudied();
+ const setStep=(done,label)=>{const l=wrap.querySelector("#gsLabel"),c=wrap.querySelector("#gsCount"),b=wrap.querySelector("#gsBar");
+  if(l)l.textContent=label;if(c)c.textContent=done+"/"+total;if(b)b.style.width=Math.round(done/total*100)+"%";};
+ setStep(1,"Estrutura pronta ✓");
+
+ const doImage=async()=>{const slot=wrap.querySelector(".slot-img");if(!slot)return;
+  slot.innerHTML=`<div class="mini-load">montando o esquema visual…</div>`;
+  let eq=null;for(let r=0;r<2&&!eq;r++){try{eq=await stepEsquema(area,topico,"");}catch(e){eq=null;}}
+  lesson.esquema=eq;await persist();
+  if(eq)slot.innerHTML=esquemaHTML(eq);
+  else{slot.innerHTML=`<div class="stage-err">🖼️ Esquema indisponível agora. <button class="btn-mini" id="retImg">↻ tentar de novo</button></div>`;const b=slot.querySelector("#retImg");if(b)b.addEventListener("click",doImage);}};
+
+ const doSub=async(i)=>{const slot=wrap.querySelector(`.sub-content[data-sub="${i}"]`);if(!slot)return;
+  slot.innerHTML=`<div class="mini-load">desenvolvendo este tópico…</div>`;
+  let c="",err=null;try{c=await stepSubtopic(area,topico,subs[i].titulo,subs.map(s=>s.titulo));}catch(e){err=e;c="";}
+  subs[i].conteudo=c;await persist();
+  if(!c){slot.innerHTML=`<div class="stage-err">⚠️ Não consegui detalhar este tópico${err?" ("+esc(err.message)+")":""}. <button class="btn-mini" data-rs="${i}">↻ refazer</button></div>`;const b=slot.querySelector(`[data-rs="${i}"]`);if(b)b.addEventListener("click",()=>doSub(i));return;}
+  slot.innerHTML=paragraphsHTML(c)+`<div class="sub-extra" data-ex="${i}"></div>`;
+  const ex=slot.querySelector(`.sub-extra[data-ex="${i}"]`);if(!ex)return;
+  ex.innerHTML=`<div class="mini-load">montando o esquema do tópico…</div>`;
+  let eq=null;for(let r=0;r<2&&!eq;r++){try{eq=await stepEsquema(area,topico,subs[i].titulo);}catch(e){eq=null;}}
+  subs[i].esquema=eq;await persist();
+  ex.innerHTML=eq?esquemaHTML(eq):"";
+  const dwrap=document.createElement("div");ex.appendChild(dwrap);
+  dwrap.innerHTML=`<div class="mini-load">montando diagrama explicativo…</div>`;
+  let v=null;for(let r=0;r<2&&!v;r++){try{v=await stepSubVisual(area,topico,subs[i].titulo);}catch(e){v=null;}}
+  subs[i].visual=v;await persist();
+  dwrap.innerHTML=v?`<div class="viz-label">📊 Diagrama explicativo</div>${explainerHTML(v)}`:"";};
+
+ const doVisual=async()=>{const slot=wrap.querySelector(".slot-visual");if(!slot)return;
+  slot.innerHTML=`<div class="sec-t">📊 Entenda visualmente</div><div class="mini-load">montando a explicação visual…</div>`;
+  let v=null;for(let r=0;r<2&&!v;r++){try{v=await stepVisual(area,topico,lesson);}catch(e){v=null;}}
+  lesson.visual=v;await persist();
+  if(v)slot.innerHTML=`<div class="sec-t">📊 Entenda visualmente</div>${explainerHTML(v)}`;
+  else{slot.innerHTML=`<div class="sec-t">📊 Entenda visualmente</div><div class="stage-err">⚠️ Não consegui montar a explicação visual agora. <button class="btn-mini" id="retViz">↻ refazer</button></div>`;const b=slot.querySelector("#retViz");if(b)b.addEventListener("click",doVisual);}};
+
+ const doTeacher=async()=>{const slot=wrap.querySelector(".slot-teacher");if(!slot)return;
+  slot.innerHTML=`<div class="sec-t">👩‍🏫 Aula da professora</div><div class="mini-load">preparando a explicação em painéis…</div>`;
+  let t=null;for(let r=0;r<2&&!t;r++){try{t=await stepTeacher(area,topico,lesson);}catch(e){t=null;}}
+  lesson.aula=t;await persist();
+  if(t)slot.innerHTML=`<div class="sec-t">👩‍🏫 Aula da professora</div>${teacherHTML(t)}`;
+  else{slot.innerHTML=`<div class="sec-t">👩‍🏫 Aula da professora</div><div class="stage-err">⚠️ Não consegui montar a aula em painéis agora. <button class="btn-mini" id="retT">↻ refazer</button></div>`;const b=slot.querySelector("#retT");if(b)b.addEventListener("click",doTeacher);}};
+
+ const doQuestions=async()=>{const slot=wrap.querySelector(".slot-q");if(!slot)return;
+  slot.innerHTML=`<div class="sec-t">✏️ Questões práticas</div><div class="mini-load">gerando 3 questões…</div>`;
+  let qs=[];try{qs=await gerarQuestoes(area,topico,(k)=>{const ml=slot.querySelector(".mini-load");if(ml)ml.textContent=`gerando questões… (${k}/3)`;});}catch(e){qs=[];}
+  lesson.questoes=qs;await persist();
+  if(qs.length){slot.innerHTML=questionsHTML(qs);bindQuestions(slot);
+   if(qs.length<3){slot.insertAdjacentHTML("beforeend",`<div class="stage-err">Faltaram questões (${qs.length}/3). <button class="btn-mini" id="retQ">↻ completar</button></div>`);const b=slot.querySelector("#retQ");if(b)b.addEventListener("click",doQuestions);}}
+  else{slot.innerHTML=`<div class="sec-t">✏️ Questões práticas</div><div class="stage-err">⚠️ Não consegui gerar as questões agora. <button class="btn-mini" id="retQ">↻ tentar de novo</button></div>`;const b=slot.querySelector("#retQ");if(b)b.addEventListener("click",doQuestions);}};
+
+ const doSources=async()=>{const slot=wrap.querySelector(".slot-src");if(!slot)return;
+  slot.innerHTML=`<div class="sec-t">📚 Fontes para conferir</div><div class="mini-load">buscando fontes reais na web (Exa)…</div>`;
+  let reais=null;try{reais=await buscarFontesExa(topico,area);}catch(e){reais=null;}
+  lesson.fontesReais=(reais&&reais.length)?reais:null;
+  if(!lesson.fontesReais){slot.innerHTML=`<div class="sec-t">📚 Fontes para conferir</div><div class="mini-load">reunindo referências para conferência…</div>`;
+   let f=null;for(let r=0;r<2&&!f;r++){try{f=await stepSources(area,topico);}catch(e){f=null;}}lesson.fontes=f;}
+  await persist();
+  slot.innerHTML=`<div class="sec-t">📚 Fontes para conferir</div>${sourcesHTML(area,topico,lesson.fontes,lesson.fontesReais)}`;};
+
+ setStep(1,"Etapa 2 de "+total+" — ilustração");await doImage();setStep(2,"Ilustração ✓");
+ for(let i=0;i<subs.length;i++){setStep(2+i,`Etapa ${3+i} de ${total} — detalhando: ${subs[i].titulo}`);await doSub(i);setStep(3+i,`Tópico ${i+1} detalhado ✓`);}
+ setStep(2+subs.length,`Etapa ${3+subs.length} de ${total} — explicação visual`);await doVisual();setStep(3+subs.length,"Explicação visual ✓");
+ setStep(3+subs.length,`Etapa ${4+subs.length} de ${total} — aula da professora`);await doTeacher();setStep(4+subs.length,"Aula da professora ✓");
+ setStep(4+subs.length,`Etapa ${5+subs.length} de ${total} — montando as questões`);await doQuestions();setStep(5+subs.length,"Questões ✓");
+ setStep(5+subs.length,`Etapa ${total} de ${total} — fontes para conferir`);await doSources();setStep(total,"Aula completa ✓");
+ const gs=wrap.querySelector("#genSteps");if(gs)setTimeout(()=>{if(gs&&gs.parentElement)gs.remove();},1600);
+ renderCurBox(area,topico,true);
+}
+
+/* ===== SIMULADO ===== */
+function semanaTopicos(){const mon=new Date();const wd=(mon.getDay()+6)%7;mon.setDate(mon.getDate()-wd);mon.setHours(0,0,0,0);
+ return [1,2,3,4].map(d=>{const a=AREAS.find(x=>x.dia===d);const dd=new Date(mon);dd.setDate(mon.getDate()+(d-1));
+  const n=a.topicos.length;const idx=((dayNum(dd))%n+n)%n;return {area:a,topico:a.topicos[idx],data:dd};});}
+function simRecQuestionsHTML(rec){return (rec.questoes||[]).map((q,i)=>{
+  const alts=["A","B","C","D","E"].filter(k=>q.alternativas&&q.alternativas[k]!=null).map(k=>{const ok=k===q.correta;
+    return `<button class="alt locked${ok?" correct":""}"><span class="l">${k}</span><span class="alt-txt">${esc(q.alternativas[k])}</span>${ok?`<span class="alt-tag ok">✓ correta</span>`:""}</button>`;}).join("");
+  const orig=q.origem==="real"?`<span class="origem real">Real${q.ano?" · "+esc(q.ano):""}</span>`:`<span class="origem nova">Nova</span>`;
+  return `<div class="q"><div class="qhead"><span class="num">Questão ${i+1}</span>${orig}<span class="area-t">${esc((q.areaNome||"").split(",")[0])}</span></div>
+   <div class="qe" style="white-space:pre-wrap;margin-bottom:12px">${esc(q.enunciado)}</div><div class="alts">${alts}</div>
+   <div class="exp show"><b>Gabarito: <span class="gab">${esc(q.correta)}</span>.</b> ${esc(q.explicacao||"")}</div></div>`;}).join("");}
+function simAccItemHTML(rec,open){const sc=(rec.score!=null)?`<span class="acc-date">✓ ${rec.score}/${rec.total}</span>`:`<span class="acc-date">não corrigido</span>`;
+  const temas=(rec.semana||[]).map(s=>`<div class="comp-mini" style="--c:${SIM.cor}"><div class="n">${esc((s.nome||"").split(",")[0].split(" e ")[0])}</div><div class="t">${esc(s.topico)}</div></div>`).join("");
+  return `<div class="acc-item${open?" open":""}" style="--c:${SIM.cor}">
+   <button class="acc-head"><span class="acc-ic">${SIM.icon}</span><span class="acc-title">Simulado · ${fmtTs(rec.ts)}</span>${sc}<span class="chev">▾</span></button>
+   <div class="acc-body"><div class="lesson"><div class="gen-date">📅 Gerado em ${fmtTs(rec.ts)}${rec.score!=null?` — você acertou ${rec.score}/${rec.total} (${Math.round(rec.score/rec.total*100)}%)`:" — você ainda não corrigiu este simulado"}</div>
+    ${temas?`<div class="comp-grid" style="margin-bottom:14px">${temas}</div>`:""}
+    ${simRecQuestionsHTML(rec)}</div></div></div>`;}
+async function renderSimulado(){const semana=semanaTopicos();const last=await Store.getJSON("simLast");const simHist=await getSimHist();
+ const lista=semana.map(s=>`<div class="comp-mini" style="--c:${s.area.cor}"><div class="n">${DIAS[s.area.dia]} · ${esc(s.area.nome.split(",")[0].split(" e ")[0])}</div><div class="t">${esc(s.topico)}</div></div>`).join("");
+ app.innerHTML=`<div class="view">${backBtn()}
+  <div class="ahead" style="--c:${SIM.cor}"><div class="ic">${SIM.icon}</div><h2>Simulado da Semana</h2>
+   <p>20 questões (A–E) sobre os temas das áreas 1 a 4 estudados de segunda a quinta.</p></div>
+  <div class="sec-t" style="margin-top:0">📚 Temas desta semana</div>
+  <div class="comp-grid">${lista}</div>
+  ${last?`<div class="notice">Último simulado: <b>${last.score}/${last.total}</b> em ${esc(last.data)}.</div>`:""}
+  <div class="btn-row"><button class="btn btn-primary" style="--c:${SIM.cor}" id="gerarSim">⚡ Gerar simulado (20 questões)</button></div>
+  <div id="simBox"></div>
+  <div class="sec-t" style="margin:22px 0 12px">🗂️ Histórico de simulados${simHist.length?` (${simHist.length})`:""}</div>
+  <div class="acc" id="simAccBox">${simHist.length?simHist.map(r=>simAccItemHTML(r,false)).join(""):`<div class="notice">Nenhum simulado gerado ainda. Cada simulado que você gerar fica salvo aqui com data e hora — os antigos <b>não somem</b> quando você gera um novo.</div>`}</div></div>`;
+ bindGo();
+ $("#gerarSim").addEventListener("click",()=>gerarSimulado(semana));
+ $("#simAccBox").querySelectorAll(".acc-head").forEach(h=>h.addEventListener("click",()=>h.parentElement.classList.toggle("open")));
+}
+function parseQuestions(txt){if(!txt)return [];const out=[];let cur=null,lastKey=null;
+ const re=/^[\s>*#\-]*(ENUN|A|B|C|D|E|CORRETA|EXPL|ORIGEM|ANO)\s*[:\)]\s*(.*)$/i;
+ const push=()=>{if(cur&&cur.enunciado&&cur.alternativas.A&&cur.alternativas.B&&cur.alternativas.C&&cur.alternativas.D&&cur.alternativas.E&&cur.correta)out.push(cur);cur=null;};
+ txt.split(/\r?\n/).forEach(ln=>{const m=ln.match(re);
+  if(m){const key=m[1].toUpperCase(),val=(m[2]||"").trim();
+   if(key==="ENUN"){push();cur={enunciado:val,alternativas:{},correta:"",explicacao:"",origem:"nova",ano:""};lastKey="ENUN";}
+   else if(cur){if(key.length===1&&"ABCDE".indexOf(key)>=0){cur.alternativas[key]=val;lastKey=key;}
+    else if(key==="CORRETA"){cur.correta=((val.match(/[A-E]/i)||[""])[0]||"").toUpperCase();lastKey="CORRETA";}
+    else if(key==="EXPL"){cur.explicacao=val;lastKey="EXPL";}
+    else if(key==="ORIGEM"){cur.origem=/real/i.test(val)?"real":"nova";lastKey="ORIGEM";}
+    else if(key==="ANO"){cur.ano=val;lastKey="ANO";}}}
+  else if(cur&&ln.trim()){if(lastKey==="ENUN")cur.enunciado+=" "+ln.trim();else if(lastKey==="EXPL")cur.explicacao+=" "+ln.trim();}});
+ push();return out;}
+function promptQuestoes(area,topico,n,evitar){const ev=(evitar&&evitar.length)?`
+NÃO repita estas questões já criadas, faça diferentes: ${evitar.join(" / ")}.`:"";
+ return `Crie ${n} questões de múltipla escolha no estilo ENEM (alternativas A a E, apenas uma correta) sobre o tema "${topico}" da área ${area.nome}, de níveis variados. Misture questões reais de provas anteriores do ENEM que você conhece (ORIGEM: real, com o ANO) com questões novas (ORIGEM: nova). Em português do Brasil, enunciados objetivos e não muito longos.${ev}
+Responda EXATAMENTE neste formato de texto puro, sem markdown e sem JSON, repetindo o bloco para cada questão e separando os blocos com uma linha contendo apenas ===:
+ENUN: enunciado
+A: alternativa A
+B: alternativa B
+C: alternativa C
+D: alternativa D
+E: alternativa E
+CORRETA: letra correta
+EXPL: explicação do gabarito
+ORIGEM: real ou nova
+ANO: ano se for real
+===`;}
+async function gerarSimulado(semana){const box=$("#simBox");$("#gerarSim").disabled=true;const todas=[];
+ const sys="Você elabora questões fiéis ao estilo do ENEM (linguagem, contextualização e nível). Inclua questões reais de provas anteriores do ENEM que você conhece e também crie questões novas no mesmo estilo.";
+ const upd=()=>{box.innerHTML=loadingHTML(`Gerando questões… (${todas.length}/20)`,Math.round(todas.length/20*100));};
+ for(let i=0;i<semana.length;i++){const s=semana[i];upd();
+  let got=0,attempts=0;
+  while(got<5&&attempts<2){attempts++;
+   let txt="";try{txt=await callClaude(promptQuestoes(s.area,s.topico,5-got),{system:sys});}catch(e){txt="";}
+   const qs=parseQuestions(txt);if(!qs.length)break;
+   qs.forEach(q=>{if(got<5){todas.push(Object.assign({area:s.area},q));got++;}});upd();}}
+ if(!todas.length){box.innerHTML=errorHTML("Não consegui gerar as questões agora. Pode ser sobrecarga momentânea ou o limite de uso do seu plano do Claude — confira se apareceu algum aviso de limite. Tente de novo em instantes.","retryS");
+  $("#retryS").addEventListener("click",()=>{$("#gerarSim").disabled=false;gerarSimulado(semana);});return;}
+ const rec={id:"s"+Date.now(),ts:Date.now(),score:null,total:todas.length,
+  semana:semana.map(s=>({dia:s.area.dia,nome:s.area.nome,topico:s.topico})),
+  questoes:todas.map(q=>({enunciado:q.enunciado,alternativas:q.alternativas,correta:q.correta,explicacao:q.explicacao,origem:q.origem,ano:q.ano,areaNome:q.area.nome}))};
+ const histS=await getSimHist();histS.unshift(rec);const savedOK=await saveSimHist(histS);
+ renderQuiz(todas,box,semana,rec.id,savedOK);
+}
+function renderQuiz(qs,box,semana,recId,savedOK){
+ const html=qs.map((q,i)=>{const alts=["A","B","C","D","E"].filter(k=>q.alternativas[k]!=null).map(k=>
+   `<button class="alt" data-q="${i}" data-k="${k}"><span class="l">${k}</span><span class="alt-txt">${esc(q.alternativas[k])}</span></button>`).join("");
+  const orig=q.origem==="real"?`<span class="origem real">Real${q.ano?" · "+esc(q.ano):""}</span>`:`<span class="origem nova">Nova</span>`;
+  return `<div class="q" data-qi="${i}"><div class="qhead"><span class="num">Questão ${i+1}</span>${orig}<span class="area-t">${esc(q.area.nome.split(",")[0])}</span></div>
+   <div class="qe" style="white-space:pre-wrap;margin-bottom:12px">${esc(q.enunciado)}</div><div class="alts">${alts}</div>
+   <div class="exp" id="qe${i}"><b>Gabarito: <span class="gab">${esc(q.correta)}</span>.</b> ${esc(q.explicacao||"")}</div></div>`;}).join("");
+ box.innerHTML=`${savedOK===false?`<div class="notice">⚠️ Não consegui salvar este simulado no histórico (armazenamento do navegador cheio ou indisponível nesta sessão). Ele vale só até você fechar a aba. Faça um backup em "Compartilhar" para liberar espaço.</div>`:""}<div id="quizArea">${html}</div>
+  <div class="btn-row"><button class="btn btn-primary" style="--c:${SIM.cor}" id="corrigir">✓ Corrigir simulado</button>
+   <button class="btn" id="novoSim">↻ Novo simulado</button></div>`;
+ const answers={};
+ box.querySelectorAll(".alt").forEach(al=>al.addEventListener("click",function(){
+  if(box.querySelector(".corrected"))return;const qi=this.getAttribute("data-q");
+  box.querySelectorAll(`.alt[data-q="${qi}"]`).forEach(x=>x.style.outline="");
+  this.style.outline="2.5px solid "+SIM.cor;this.style.outlineOffset="-1px";answers[qi]=this.getAttribute("data-k");}));
+ $("#novoSim").addEventListener("click",()=>{$("#gerarSim").disabled=false;gerarSimulado(semana);});
+ $("#corrigir").addEventListener("click",async()=>{let score=0;
+  qs.forEach((q,i)=>{const chosen=answers[i];const qEl=box.querySelector(`.q[data-qi="${i}"]`);qEl.classList.add("corrected");
+   box.querySelectorAll(`.alt[data-q="${i}"]`).forEach(al=>{al.classList.add("locked");al.style.outline="";const k=al.getAttribute("data-k");
+    if(k===q.correta){al.classList.add("correct");al.insertAdjacentHTML("beforeend",`<span class="alt-tag ok">✓ correta</span>`);}
+    if(k===chosen&&chosen!==q.correta){al.classList.add("wrong");al.insertAdjacentHTML("beforeend",`<span class="alt-tag bad">sua resposta</span>`);}});
+   $("#qe"+i).classList.add("show");if(chosen===q.correta)score++;});
+  const pct=Math.round(score/qs.length*100);
+  const sc=document.createElement("div");sc.className="score-big";sc.innerHTML=`<div class="v">${score}/${qs.length}</div><div class="l">${pct}% de acerto</div>`;
+  $("#quizArea").prepend(sc);window.scrollTo(0,0);
+  await Store.setJSON("simLast",{score,total:qs.length,data:fmtData(new Date())});
+  if(recId){const h=await getSimHist();const r=h.find(x=>x.id===recId);if(r){r.score=score;await saveSimHist(h);}}
+  await markStudied();});
+}
+
+/* ===== SIMULADOR DE REDAÇÃO ===== */
+async function getRedHist(){const a=await Store.getJSON("redHist");return Array.isArray(a)?a:[];}
+async function saveRedHist(arr){return await Store.setJSON("redHist",arr);}
+/* redLog = registro PERMANENTE e imutável de cada correção (para acompanhar a evolução).
+   Cada item: {id, ts, tema, redacao, fb}. Nunca é sobrescrito; entra na exportação (allDataKeys). */
+async function getRedLog(){const a=await Store.getJSON("redLog");return Array.isArray(a)?a:[];}
+async function addRedLog(entry){let a=await getRedLog();a.unshift(entry);if(a.length>200)a=a.slice(0,200);return await Store.setJSON("redLog",a);}
+async function ensureRedLog(){
+ if(await Store.getRaw("redLogV1"))return await getRedLog();
+ let log=await getRedLog();const h=await getRedHist();
+ h.forEach(e=>{if(e&&e.fb&&e.fb.nota_total!=null)log.push({id:"rl"+Date.now()+Math.floor(Math.random()*1e6),ts:e.ts||e.temaTs||Date.now(),tema:e.tema||"",redacao:e.redacao||"",fb:e.fb});});
+ log.sort((a,b)=>(b.ts||0)-(a.ts||0));
+ await Store.setJSON("redLog",log);await Store.setRaw("redLogV1","1");
+ return log;}
+function newRedEntry(tema){return {id:"r"+Date.now()+Math.floor(Math.random()*1e4),temaTs:Date.now(),tema:tema||"",redacao:"",fb:null,ts:null};}
+/* redHist[0] é sempre a redação ATUAL (em edição); o restante é histórico congelado. */
+async function ensureRedHist(){let h=await getRedHist();
+ if(!(await Store.getRaw("redV3"))){
+  /* recupera o estado antigo: tema/rascunho que estavam soltos viram a redação atual; o que já tinha em redHist vira histórico */
+  const lt=await Store.getRaw("redTema");
+  if(lt){const e=newRedEntry(lt);const lts=Number(await Store.getRaw("redTemaTs"));if(lts)e.temaTs=lts;e.redacao=(await Store.getRaw("redDraft"))||"";h=[e].concat(h);}
+  await Store.setRaw("redV3","1");
+  await Store.setRaw("redTema","");await Store.setRaw("redDraft","");await Store.setRaw("redTemaTs","");
+  await saveRedHist(h);}
+ if(!h.length){h=[newRedEntry(TEMAS[Math.floor(Math.random()*TEMAS.length)])];await saveRedHist(h);}
+ return h;}
+async function updateRedCur(patch){const h=await getRedHist();if(!h.length)return false;Object.assign(h[0],patch);return await saveRedHist(h);}
+function redAccItemHTML(rec,open){const has=rec.fb&&rec.fb.nota_total!=null;const nota=has?Math.max(0,Math.min(1000,Number(rec.fb.nota_total)||0)):null;
+  const badge=has?`<span class="acc-date">${nota}/1000</span>`:`<span class="acc-date">sem insights</span>`;
+  const reda=(rec.redacao&&rec.redacao.trim())?`<div class="box" style="white-space:pre-wrap">${esc(rec.redacao)}</div>`:`<div class="notice">Nenhum texto foi escrito para este tema.</div>`;
+  const fbBlock=has?feedbackHTML(rec.fb):`<div class="notice">Você não gerou insights para esta redação.</div>`;
+  return `<div class="acc-item${open?" open":""}" style="--c:${REDSIM.cor}">
+   <button class="acc-head"><span class="acc-ic">${REDSIM.icon}</span><span class="acc-title">Redação · ${fmtTs(rec.temaTs||rec.ts||Date.now())}</span>${badge}<span class="chev">▾</span></button>
+   <div class="acc-body"><div class="lesson"><div class="gen-date">📅 Tema gerado em ${fmtTs(rec.temaTs||rec.ts||Date.now())}${rec.ts?` · insights em ${fmtTs(rec.ts)}`:""}</div>
+    <div class="tema-box" style="--c:${REDSIM.cor};margin:6px 0 14px"><div class="tl">Proposta</div><div class="tt">${esc(rec.tema||"")}</div></div>
+    <div class="sec-t">📝 Sua redação</div>${reda}
+    <div class="sec-t" style="margin-top:16px">🎓 Insights (fixos)</div>${fbBlock}</div></div></div>`;}
+function redEvolucaoHTML(log){
+ const fbs=(log||[]).filter(e=>e&&e.fb&&e.fb.nota_total!=null);
+ if(!fbs.length)return "";
+ const chrono=fbs.slice().reverse().slice(-20);
+ const notas=chrono.map(e=>Math.max(0,Math.min(1000,Number(e.fb.nota_total)||0)));
+ const ultima=notas[notas.length-1],melhor=Math.max.apply(null,notas),media=Math.round(notas.reduce((s,n)=>s+n,0)/notas.length);
+ const sums={},cnts={},nomes={};
+ chrono.forEach(e=>{(Array.isArray(e.fb.competencias)?e.fb.competencias:[]).forEach((c,i)=>{const n=Math.max(0,Math.min(200,Number(c&&c.nota)||0));sums[i]=(sums[i]||0)+n;cnts[i]=(cnts[i]||0)+1;if(!nomes[i])nomes[i]=(c&&c.nome)||("Competência "+(i+1));});});
+ const bars=Object.keys(sums).map(i=>{const avg=Math.round(sums[i]/cnts[i]);return `<div class="comp-bar"><div class="cb-top"><span>${esc(nomes[i])}</span><span class="pts">${avg}/200</span></div><div class="track"><i style="width:${avg/2}%"></i></div></div>`;}).join("");
+ const graf=(notas.length>=2)?`<div class="viz-label" style="margin-top:6px">📈 Nota total por tentativa</div><div class="viz-graph">${vizGraphSVG({pontos:notas.map((n,i)=>[i+1,n]),xlabel:"tentativa",ylabel:"nota"})}</div>`:"";
+ return `<div class="evo" style="--c:${REDSIM.cor}"><div class="evo-h">📈 Sua evolução na redação</div>
+  <div class="evo-stats">
+   <div class="evo-card"><div class="evo-n">${ultima}</div><div class="evo-l">última nota</div></div>
+   <div class="evo-card"><div class="evo-n">${media}</div><div class="evo-l">média</div></div>
+   <div class="evo-card"><div class="evo-n">${melhor}</div><div class="evo-l">melhor</div></div>
+   <div class="evo-card"><div class="evo-n">${fbs.length}</div><div class="evo-l">correções</div></div>
+  </div>
+  ${graf}
+  <div class="viz-label" style="margin-top:12px">📊 Média por competência</div>${bars}</div>`;}
+/* Pergunte ao professor: usa o MESMO motor das aulas (gerarAula) apontando para a caixa do professor; salva em hist:prof. */
+async function perguntarProfessor(){
+ const ta=$("#profQ");if(!ta)return;const q=(ta.value||"").trim();const msg=$("#profMsg");
+ if(q.length<5){if(msg){msg.textContent="✍️ Escreva uma pergunta um pouco mais completa.";msg.className="share-status err";}ta.focus();return;}
+ if(msg){msg.textContent="";msg.className="share-status";}
+ ta.value="";
+ const box=$("#profAccBox");if(box){const nt=box.querySelector(".notice");if(nt)nt.remove();}
+ await gerarAula(PROF,q,{accBox:$("#profAccBox")});
+}
+async function renderProf(){const profHist=await getHist("prof");
+ app.innerHTML=`<div class="view">${backBtn()}
+  <div class="ahead" style="--c:${PROF.cor}"><div class="ic">${PROF.icon}</div><h2>Pergunte ao Professor</h2>
+   <p>Mande qualquer dúvida e o professor monta uma aula completa explicando — em etapas, com esquema, diagramas, painéis e questões.</p></div>
+  ${aiWarnHTML()}
+  <div class="prof-box">
+   <textarea id="profQ" class="prof-input" rows="3" placeholder="Ex.: Explique a função logarítmica · Como funciona a fotossíntese? · O que foi a Revolução Industrial?"></textarea>
+   <div class="prof-row"><button class="btn btn-primary" style="--c:${PROF.cor}" id="profAsk">📨 Perguntar ao professor</button><span id="profMsg" class="share-status"></span></div>
+  </div>
+  <div class="sec-t" style="margin:22px 0 12px">🗂️ Perguntas anteriores${profHist.length?` (${profHist.length})`:""}</div>
+  <div class="acc" id="profAccBox">${profHist.length?profHist.map(e=>accItemHTML(e,PROF,false)).join(""):`<div class="notice">Suas perguntas e as aulas que o professor montar ficam salvas aqui — permanentes e datadas — e entram na exportação dos seus dados.</div>`}</div></div>`;
+ bindGo();
+ const askBtn=$("#profAsk");if(askBtn)askBtn.addEventListener("click",perguntarProfessor);
+ $("#profAccBox").querySelectorAll(".acc-head").forEach(h=>h.addEventListener("click",()=>h.parentElement.classList.toggle("open")));
+ bindQuestions($("#profAccBox"));
+}
+/* ===== MENTE CALCULOSA — solucionador de matemática por IA (passo a passo) ===== */
+async function stepCalc(problema){
+ const sys="Você é um solucionador de matemática que ENSINA, como um tutor paciente, em português do Brasil. Resolve o problema passo a passo, explicando o porquê de cada passo. Aceita notação matemática e linguagem natural. Identifica o tipo de problema (equação, derivada, integral, sistema, etc.) e escolhe o melhor caminho. Não pule etapas. Se o problema for ambíguo, assuma a interpretação mais comum e diga qual foi.";
+ const usr=`Resolva e EXPLIQUE passo a passo: "${problema}".
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON:
+{"interpretacao":"o que você entendeu (tipo de problema)","resposta":"o resultado final, curto","passos":[{"titulo":"nome do passo","expr":"a expressão/conta desta etapa (opcional)","texto":"explicação clara do porquê"}],"grafico":{"xlabel":"x","ylabel":"y","pontos":[[0,0],[1,1]],"legenda":"o que o gráfico mostra"},"obs":"dica/observação final (opcional)"}
+Regras: 3 a 8 passos, corretos e didáticos. Inclua "grafico" SOMENTE quando ajudar (função/curva), com 4 a 12 pontos numéricos reais; caso contrário, omita o campo "grafico". Use ^ para potência e sqrt() para raiz nas expressões.`;
+ const txt=await callClaude(usr,{system:sys});const d=extractJSON(txt);
+ return (d&&(d.resposta||(Array.isArray(d.passos)&&d.passos.length)))?d:null;}
+function calcHTML(d){if(!d)return `<div class="notice">Sem solução.</div>`;
+ const interp=d.interpretacao?`<div class="calc-interp"><b>Entendi:</b> ${esc(d.interpretacao)}</div>`:"";
+ const resp=d.resposta?`<div class="calc-resp"><div class="calc-resp-l">Resposta</div><div class="calc-resp-v">${esc(d.resposta)}</div></div>`:"";
+ let passos="";
+ if(Array.isArray(d.passos)&&d.passos.length){
+  const st=d.passos.slice(0,12).map((p,i)=>`<div class="viz-step"><div class="viz-n">${i+1}</div><div class="viz-sc"><div class="viz-st">${esc(p.titulo||"")}</div>${p.expr?`<div class="viz-expr">${esc(p.expr)}</div>`:""}${p.texto?`<div class="viz-txt">${esc(p.texto)}</div>`:""}</div></div>`).join("");
+  passos=`<div class="viz-label">📝 Passo a passo</div><div class="viz"><div class="viz-steps">${st}</div></div>`;}
+ const g=d.grafico;const graf=(g&&Array.isArray(g.pontos)&&g.pontos.length>=2)?`<div class="viz-label">📈 Gráfico</div><div class="viz-graph">${vizGraphSVG(g)}</div>${g.legenda?`<div class="viz-cap">${esc(g.legenda)}</div>`:""}`:"";
+ const obs=d.obs?`<div class="box" style="--c:${CALC.cor};margin-top:12px">${esc(d.obs)}</div>`:"";
+ return `${interp}${resp}${passos}${graf}${obs}`;}
+function calcAccItemHTML(rec,open){return `<div class="acc-item${open?" open":""}" style="--c:${CALC.cor}">
+  <button class="acc-head"><span class="acc-ic">${CALC.icon}</span><span class="acc-title">${esc(rec.problema||"")}</span><span class="acc-date">📅 ${fmtTs(rec.ts)}</span><span class="chev">▾</span></button>
+  <div class="acc-body"><div class="lesson">${calcHTML(rec.sol)}</div></div></div>`;}
+function calcInsert(sym){const ta=$("#calcQ");if(!ta||sym==null)return;const s=ta.selectionStart||0,e=ta.selectionEnd||0;const v=ta.value||"";ta.value=v.slice(0,s)+sym+v.slice(e);const pos=s+String(sym).length;ta.focus();try{ta.selectionStart=ta.selectionEnd=pos;}catch(_){}}
+async function resolverCalc(){
+ const ta=$("#calcQ");if(!ta)return;const q=(ta.value||"").trim();const msg=$("#calcMsg");
+ if(q.length<2){if(msg){msg.textContent="✍️ Digite um problema de matemática.";msg.className="share-status err";}ta.focus();return;}
+ if(msg){msg.textContent="";msg.className="share-status";}
+ const acc=$("#calcAccBox");if(!acc)return;const nt=acc.querySelector(".notice");if(nt)nt.remove();
+ const sb=$("#calcSolve");if(sb)sb.disabled=true;
+ const item=document.createElement("div");item.className="acc-item open";item.style.setProperty("--c",CALC.cor);
+ item.innerHTML=`<button class="acc-head"><span class="acc-ic">${CALC.icon}</span><span class="acc-title">${esc(q)}</span><span class="acc-date">agora</span><span class="chev">▾</span></button><div class="acc-body"><div class="lesson"><div class="bodyWrap">${loadingHTML("Resolvendo passo a passo…",45)}</div></div></div>`;
+ acc.prepend(item);
+ item.querySelector(".acc-head").addEventListener("click",()=>item.classList.toggle("open"));
+ scrollToItem(item);
+ let sol=null;for(let r=0;r<2&&!sol;r++){try{sol=await stepCalc(q);}catch(e){sol=null;}}
+ if(sb)sb.disabled=false;
+ const wrap=item.querySelector(".bodyWrap");
+ if(!sol){if(wrap){wrap.innerHTML=errorHTML("Não consegui resolver agora. Tente reformular o problema.","calcRetry");const b=wrap.querySelector("#calcRetry");if(b)b.addEventListener("click",()=>{item.remove();ta.value=q;resolverCalc();});}return;}
+ const ts=Date.now();const de=item.querySelector(".acc-date");if(de)de.textContent="📅 "+fmtTs(ts);
+ if(wrap)wrap.innerHTML=calcHTML(sol);
+ const entry={id:"c"+ts,ts:ts,problema:q,sol:sol};
+ let h=await getHist("calc");h.unshift(entry);if(h.length>60)h=h.slice(0,60);await saveHist("calc",h);
+ await markStudied();
+ ta.value="";}
+async function renderCalc(){const hist=await getHist("calc");
+ const keys=[["(","("],[")",")"],["/","/"],["^","^"],["x²","^2"],["√","sqrt("],["π","pi"],["≤","<="],["≥",">="],["≠","!="],["sin","sin("],["cos","cos("],["tan","tan("],["log","log("],["ln","ln("],["∫","integral de "],["d/dx","d/dx "],["=","="],["x","x"]];
+ const kbd=keys.map(k=>`<button class="calc-key" data-ins="${esc(k[1])}">${esc(k[0])}</button>`).join("");
+ const cats=[["Derivada","derivada de x^3 + 2x"],["Integral","integral de 2x dx"],["Equação 2º grau","x^2 - 5x + 6 = 0"],["Fatorar","fatorar x^2 - 9"],["Simplificar","simplificar (x^2 - 1)/(x - 1)"],["Sistema","resolver o sistema: x + y = 10 e x - y = 2"],["Logaritmo","log na base 2 de 8"],["Determinante","determinante de [[1,2],[3,4]]"],["Desigualdade","resolver 2x - 3 > 5"],["Gráfico","plotar f(x) = x^2 - 4"]];
+ const chips=cats.map(c=>`<button class="calc-cat" data-fill="${esc(c[1])}">${esc(c[0])}</button>`).join("");
+ app.innerHTML=`<div class="view">${backBtn()}
+  <div class="ahead" style="--c:${CALC.cor}"><div class="ic">${CALC.icon}</div><h2>Mente Calculosa</h2>
+   <p>Calculadora de matemática por IA. Digite um problema — em símbolos ou em palavras — e receba a resposta com a explicação passo a passo.</p></div>
+  ${aiWarnHTML()}
+  <div class="prof-box" style="border-left-color:${CALC.cor}">
+   <textarea id="calcQ" class="calc-input" rows="2" placeholder="Ex.: x^2 - 5x + 6 = 0  ·  derivada de x^3  ·  quanto é 15% de 240?"></textarea>
+   <div class="calc-kb">${kbd}</div>
+   <div class="prof-row"><button class="btn btn-primary" style="--c:${CALC.cor}" id="calcSolve">🧮 Resolver passo a passo</button><span id="calcMsg" class="share-status"></span></div>
+   <div class="sec-t" style="margin:16px 0 8px">⚡ Calculadoras populares</div>
+   <div class="calc-cats">${chips}</div>
+  </div>
+  <div class="sec-t" style="margin:22px 0 12px">🗂️ Resoluções anteriores${hist.length?` (${hist.length})`:""}</div>
+  <div class="acc" id="calcAccBox">${hist.length?hist.map(e=>calcAccItemHTML(e,false)).join(""):`<div class="notice">Cada problema que você resolver fica salvo aqui — permanente e datado — e entra na exportação dos seus dados.</div>`}</div></div>`;
+ bindGo();
+ const sb=$("#calcSolve");if(sb)sb.addEventListener("click",resolverCalc);
+ const cq=$("#calcQ");if(cq)cq.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")resolverCalc();});
+ app.querySelectorAll(".calc-key").forEach(b=>b.addEventListener("click",()=>calcInsert(b.getAttribute("data-ins"))));
+ app.querySelectorAll(".calc-cat").forEach(b=>b.addEventListener("click",()=>{const t=$("#calcQ");if(t){t.value=b.getAttribute("data-fill");t.focus();}}));
+ $("#calcAccBox").querySelectorAll(".acc-head").forEach(h=>h.addEventListener("click",()=>h.parentElement.classList.toggle("open")));
+}
+async function renderEssay(){const h=await ensureRedHist();const cur=h[0];const log=await ensureRedLog();
+ const draft=cur.redacao||"";
+ const nums=Array.from({length:30},(_,i)=>`<div>${i+1}</div>`).join("");
+ app.innerHTML=`<div class="view">${backBtn()}
+  <div class="ahead" style="--c:${REDSIM.cor}"><div class="ic">${REDSIM.icon}</div><h2>Simulador de Redação</h2>
+   <p>Gere um tema, escreva na folha de 30 linhas e clique em "Gerar insights" para receber a correção pelas 5 competências.</p></div>
+  ${redEvolucaoHTML(log)}
+  <div class="tema-box" style="--c:${REDSIM.cor}"><div class="tl">Proposta de redação</div><div class="tt" id="temaTxt">${esc(cur.tema)}</div>
+   <div class="gen-date" id="temaDate" style="margin-top:8px">📅 Tema gerado em ${fmtTs(cur.temaTs)}</div></div>
+  <div class="btn-row"><button class="btn" id="gerarTema">🎲 Gerar tema</button><button class="btn" id="limpar">🧹 Limpar</button></div>
+  <div class="sheet-card">
+   <div class="sheet"><div class="gutter">${nums}</div>
+    <textarea id="redacao" placeholder="Comece sua redação aqui… (texto dissertativo-argumentativo)" spellcheck="true">${esc(draft)}</textarea></div>
+   <div class="counters"><span id="cPal">0 palavras</span><span id="cChar">0 caracteres</span><span id="cLin">≈ 0 de 30 linhas</span></div>
+   <div class="btn-row" style="margin-bottom:0"><button class="btn btn-primary" style="--c:${REDSIM.cor}" id="revisar">💡 Gerar insights da minha redação</button></div>
+  </div>
+  <div id="fbBox" style="margin-top:18px">${cur.fb?feedbackHTML(cur.fb):""}</div>
+  <div class="sec-t" style="margin:22px 0 12px">🗂️ Histórico de correções${log.length?` (${log.length})`:""}</div>
+  <div class="acc" id="redAccBox">${log.length?log.map(r=>redAccItemHTML(r,false)).join(""):`<div class="notice">Cada vez que você clicar em <b>“Gerar insights”</b>, aquela correção (tema, texto, nota e os comentários das 5 competências) é salva aqui de forma <b>permanente e datada</b> — nada é sobrescrito, para você acompanhar sua evolução ao longo do estudo.</div>`}</div></div>`;
+ bindGo();
+ const ta=$("#redacao");updateCounters();
+ let t;ta.addEventListener("input",()=>{updateCounters();clearTimeout(t);t=setTimeout(()=>updateRedCur({redacao:ta.value}),500);});
+ $("#gerarTema").addEventListener("click",async()=>{const hh=await getRedHist();const c0=hh[0];
+  let nt;do{nt=TEMAS[Math.floor(Math.random()*TEMAS.length)];}while(c0&&nt===c0.tema&&TEMAS.length>1);
+  const fresh=newRedEntry(nt);
+  if(hh.length)hh[0]=fresh;else hh.push(fresh);
+  await saveRedHist(hh);renderEssay();});
+ $("#limpar").addEventListener("click",async()=>{if(confirm("Apagar o texto e os insights deste tema atual? (o histórico não é afetado)")){await updateRedCur({redacao:"",fb:null,ts:null});renderEssay();}});
+ $("#revisar").addEventListener("click",()=>corrigirRedacao(cur.tema,$("#redacao").value));
+ $("#redAccBox").querySelectorAll(".acc-head").forEach(hh=>hh.addEventListener("click",()=>hh.parentElement.classList.toggle("open")));
+}
+let _cw=null;
+function charsPerLine(ta){try{const cv=document.createElement("canvas");const cx=cv.getContext("2d");cx.font="16px Georgia, serif";
+  const w=cx.measureText("abcdefghij klmnopqrst").width/21;return Math.max(20,Math.floor((ta.clientWidth-36)/w));}catch(e){return 80;}}
+function updateCounters(){const ta=$("#redacao");if(!ta)return;const v=ta.value;
+ const pal=(v.trim().match(/\S+/g)||[]).length;const ch=v.length;if(_cw==null)_cw=charsPerLine(ta);
+ const lin=v?v.split("\n").reduce((s,l)=>s+Math.max(1,Math.ceil(l.length/_cw)),0):0;
+ $("#cPal").textContent=pal+" palavras";$("#cChar").textContent=ch+" caracteres";
+ const cl=$("#cLin");cl.textContent="≈ "+lin+" de 30 linhas";cl.className=lin>30?"over":"";}
+async function corrigirRedacao(tema,texto){const box=$("#fbBox");const pal=(texto.trim().match(/\S+/g)||[]).length;
+ if(pal<40){box.innerHTML=`<div class="notice">✍️ Escreva um pouco mais (pelo menos ~40 palavras) para uma correção útil. Você tem ${pal}.</div>`;box.scrollIntoView({behavior:"smooth"});return;}
+ $("#revisar").disabled=true;box.innerHTML=loadingHTML("Corrigindo sua redação pelas 5 competências…",20);
+ const sys="Você é um corretor oficial e rigoroso de redação do ENEM. Avalie pelas 5 competências oficiais (cada uma de 0 a 200, em múltiplos de 40; total de 0 a 1000). Seja justo, específico e construtivo.";
+ const reda=`\n\nTema: "${tema}".\nRedação do aluno:\n"""${texto}"""`;
+ const onErr=()=>{box.innerHTML=errorHTML("Não consegui interpretar a correção. Tente de novo.","retryR");const b=$("#retryR");if(b)b.addEventListener("click",()=>corrigirRedacao(tema,texto));};
+ try{
+  /* Chamada 1 — notas + 5 competências (resposta curta, cabe no limite) */
+  box.innerHTML=loadingHTML("Avaliando as 5 competências…",40);
+  const p1=`Corrija a redação abaixo pelas 5 competências oficiais do ENEM. Para cada competência dê a nota (0 a 200, sempre múltiplo de 40) e um comentário objetivo de 2 a 4 frases justificando. A nota total é a soma das cinco notas.
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON, exatamente neste formato:
+{"nota_total":0,"competencias":[{"nome":"Competência 1 – Domínio da escrita formal","nota":0,"comentario":"..."},{"nome":"Competência 2 – Compreensão do tema","nota":0,"comentario":"..."},{"nome":"Competência 3 – Argumentação","nota":0,"comentario":"..."},{"nome":"Competência 4 – Coesão e coerência","nota":0,"comentario":"..."},{"nome":"Competência 5 – Proposta de intervenção","nota":0,"comentario":"..."}]}${reda}`;
+  let g=null;for(let i=0;i<2&&!g;i++){let t="";try{t=await callClaude(p1,{system:sys});}catch(e){if(i===1)throw e;continue;}g=extractJSON(t);}
+  if(!g||g.nota_total==null||!Array.isArray(g.competencias)||!g.competencias.length){onErr();return;}
+  /* Chamada 2 — erros, acertos e dicas (não bloqueia: se falhar, mostra só as notas) */
+  box.innerHTML=loadingHTML("Montando erros, acertos e dicas…",80);
+  const p2=`Com base na mesma redação do ENEM sobre o tema "${tema}", liste de forma específica e curta:
+- principais erros a corrigir (3 a 5 itens),
+- acertos / pontos fortes (2 a 4 itens),
+- orientações concretas para chegar à nota 1000 (3 a 5 itens).
+Responda APENAS com JSON válido, sem markdown e sem texto fora do JSON, exatamente neste formato:
+{"erros":["..."],"acertos":["..."],"como_melhorar":["..."]}${reda}`;
+  let extra={};try{const t2=await callClaude(p2,{system:sys});const d2=extractJSON(t2);if(d2&&typeof d2==="object")extra=d2;}catch(e){logDiag("redação parte 2 falhou: "+e.message);}
+  const fb=Object.assign({},g,extra);renderFeedback(fb,box);
+  await addRedLog({id:"rl"+Date.now()+Math.floor(Math.random()*1e6),ts:Date.now(),tema:tema,redacao:texto,fb:fb});
+  const okR=await updateRedCur({redacao:texto,fb,ts:Date.now()});
+  if(okR===false)box.insertAdjacentHTML("afterbegin",`<div class="notice">⚠️ A correção apareceu acima, mas não consegui salvá-la (armazenamento cheio ou indisponível nesta sessão). Faça um backup em "Compartilhar" para liberar espaço.</div>`);
+ }catch(e){box.innerHTML=errorHTML(e.message,"retryR");const b=$("#retryR");if(b)b.addEventListener("click",()=>corrigirRedacao(tema,texto));}
+ finally{const r=$("#revisar");if(r)r.disabled=false;}}
+function feedbackHTML(d){const c=REDSIM.cor;
+ const bars=(Array.isArray(d.competencias)?d.competencias:[]).slice(0,5).map(cp=>{const n=Math.max(0,Math.min(200,Number(cp.nota)||0));
+  return `<div class="comp-bar"><div class="cb-top"><span>${esc(cp.nome||"")}</span><span class="pts">${n}/200</span></div>
+   <div class="track"><i style="width:${n/2}%"></i></div>${cp.comentario?`<div class="cm">${esc(cp.comentario)}</div>`:""}</div>`;}).join("");
+ const lst=(arr,cls,icon,title)=>{if(!Array.isArray(arr)||!arr.length)return "";
+  return `<div class="flist ${cls}"><h4>${icon} ${title}</h4><ul>${arr.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;};
+ const nota=Math.max(0,Math.min(1000,Number(d.nota_total)||0));
+ return `<div class="feedback">
+  <div class="nota-total" style="--c:${c}"><div class="v">${nota}</div><div class="l">de 1000 pontos</div></div>
+  <div class="flist" style="--c:${c}"><h4>📊 Notas por competência</h4>${bars}</div>
+  ${lst(d.acertos,"ok","✅","O que você acertou")}
+  ${lst(d.erros,"err","⚠️","Pontos a corrigir")}
+  ${lst(d.como_melhorar,"tip","🚀","Como chegar à nota 1000")}</div>`;}
+function renderFeedback(d,box){box.innerHTML=feedbackHTML(d);window.scrollTo(0,0);markStudied();}
+
+/* ===== COMPARTILHAR & DADOS ===== */
+function setSh(msg,cls){const el=$("#shStatus");if(el){el.textContent=msg;el.className="share-status "+(cls||"");}}
+function dlBlob(content,filename,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);}
+function appHTML(){return "<!DOCTYPE html>\n"+document.documentElement.outerHTML;}
+async function compartilharLink(){const url=location.href;
+ const payload={title:"ENEM Diário — estudos para o ENEM",text:"App de estudos para o ENEM com aulas, simulados e correção de redação por IA.",url};
+ try{if(navigator.share){await navigator.share(payload);setSh("Compartilhado!","ok");return;}}
+ catch(e){if(e&&e.name==="AbortError")return;}
+ try{await navigator.clipboard.writeText(url);setSh("Link copiado! Cole onde quiser enviar.","ok");}
+ catch(e){setSh("Copie o link da barra do navegador para compartilhar.","err");}}
+function baixarApp(){try{dlBlob(appHTML(),"enem-diario.html","text/html");setSh("App baixado! Obs.: as funções de IA só funcionam dentro do Cowork (onde a IA do Claude está disponível).","ok");}catch(e){setSh("Falha ao baixar o app.","err");}}
+function allDataKeys(){const set=new Set();
+ try{for(let i=0;i<localStorage.length;i++){const kk=localStorage.key(i);if(kk&&kk.indexOf(STK)===0)set.add(kk.slice(STK.length));}}catch(e){}
+ for(const k in mem){if(Object.prototype.hasOwnProperty.call(mem,k))set.add(k);}
+ return Array.from(set);}
+async function exportarDados(){try{
+  const data={__app:"enem-diario",versao:2,exportadoEm:new Date().toISOString(),dados:{}};
+  for(const k of allDataKeys()){const v=await Store.getRaw(k);if(v!=null)data.dados[k]=v;}
+  dlBlob(JSON.stringify(data,null,2),"enem-diario-dados.json","application/json");
+  const n=Object.keys(data.dados).length;
+  setSh("Dados exportados ("+n+" itens — inclui aulas, simulados e redações)! Importe esse arquivo no outro aparelho.","ok");
+ }catch(e){setSh("Falha ao exportar.","err");}}
+async function importarDados(file){try{const text=await file.text();let data;try{data=JSON.parse(text);}catch(e){setSh("Arquivo inválido.","err");return;}
+  if(!data||!data.dados){setSh("Arquivo não reconhecido.","err");return;}
+  let n=0;for(const k in data.dados){if(typeof data.dados[k]==="string"){await Store.setRaw(k,data.dados[k]);n++;}}
+  await initTheme();renderStreak(await Store.getJSON("days"));
+  setSh("Importado! "+n+" itens restaurados — seu histórico já está disponível.","ok");
+ }catch(e){setSh("Não consegui importar este arquivo.","err");}}
+function renderShare(){
+ app.innerHTML=`<div class="view">${backBtn()}
+  <div class="ahead" style="--c:#0ea5e9"><div class="ic">📤</div><h2>Compartilhar &amp; Dados</h2><p>Envie o app para outras pessoas e leve seu estudo para outros aparelhos.</p></div>
+  <div class="share-sec">
+    <h4>📲 Enviar o app para outras pessoas</h4>
+    <p>Este app roda como um artefato ao vivo do Cowork, com a IA do Claude embutida. Para compartilhar:</p>
+    <ol><li>Use o menu do artefato (no topo desta janela) para compartilhar, ou baixe o arquivo abaixo.</li><li>Quem receber precisa abrir no Cowork para as funções de IA funcionarem.</li></ol>
+    <div class="btn-row" style="margin:0"><button class="btn btn-primary" style="--c:#0ea5e9" id="btnShare">📤 Compartilhar link</button><button class="btn" id="btnDl">⬇️ Baixar app (.html)</button></div>
+  </div>
+  <div class="share-sec">
+    <h4>💾 Seus dados (levar para outro aparelho)</h4>
+    <p>Todo o histórico já gerado é <b>preservado sem alterações</b> e incluído por completo na exportação: aulas (com ilustrações, diagramas, aula da professora e fontes), simulados e redações. Exporte aqui e importe no outro aparelho para levar tudo — nada se perde.</p>
+    <div class="btn-row" style="margin:0"><button class="btn" id="btnExp">💾 Exportar meus dados</button><button class="btn" id="btnImp">📂 Importar dados</button>
+     <input type="file" accept="application/json,.json" id="impFile" style="display:none"></div>
+    <div class="share-status" id="shStatus"></div>
+  </div>
+  <div class="share-sec">
+    <h4>🛠️ Diagnóstico (se algo der errado)</h4>
+    <p>Se aparecer qualquer erro no app, copie o relatório aqui e me envie no chat — assim eu corrijo direto, sem precisar adivinhar pelo print.</p>
+    <div class="btn-row" style="margin:0"><button class="btn" id="btnDiag">📋 Copiar relatório de erros</button></div>
+    <div class="share-status" id="diagStatus"></div>
+  </div></div>`;
+ bindGo();
+ $("#btnShare").addEventListener("click",compartilharLink);
+ $("#btnDl").addEventListener("click",baixarApp);
+ $("#btnExp").addEventListener("click",exportarDados);
+ $("#btnImp").addEventListener("click",()=>$("#impFile").click());
+ $("#impFile").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)importarDados(f);});
+ $("#btnDiag").addEventListener("click",copiarDiag);
+}
+function copiarDiag(){const rel="ENEM Diário — relatório de erros\nData: "+new Date().toLocaleString()+"\nNavegador: "+navigator.userAgent+"\n\nErros recentes:\n"+(__diag.length?__diag.join("\n"):"(nenhum erro registrado nesta sessão)");
+ const st=$("#diagStatus");
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(rel).then(()=>{if(st){st.textContent="Relatório copiado! Cole aqui no chat que eu corrijo.";st.className="share-status ok";}}).catch(()=>{if(st){st.textContent="Não consegui copiar automaticamente. Erros: "+(__diag.join(" | ")||"nenhum");st.className="share-status err";}});}
+ else if(st){st.textContent="Erros recentes: "+(__diag.join(" | ")||"nenhum");st.className="share-status err";}}
+
+/* TEMA */
+async function initTheme(){const t=await Store.getRaw("theme")||"light";document.documentElement.setAttribute("data-theme",t);
+ const b=$("#themeBtn");if(b)b.textContent=t==="dark"?"☀️":"🌙";}
+$("#themeBtn").addEventListener("click",async()=>{const cur=document.documentElement.getAttribute("data-theme");
+ const nt=cur==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",nt);
+ $("#themeBtn").textContent=nt==="dark"?"☀️":"🌙";await Store.setRaw("theme",nt);_cw=null;if($("#redacao"))updateCounters();});
+$("#shareBtn").addEventListener("click",()=>route("share"));
+
+/* INIT */
+window.addEventListener("resize",()=>{_cw=null;if($("#redacao"))updateCounters();});
+(async function(){$("#datePill").textContent="📅 "+fmtData(new Date());
+ await initTheme();renderStreak(await Store.getJSON("days"));await renderHome();})();
+</script>
+
+
+</body></html>
